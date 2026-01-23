@@ -1,0 +1,17 @@
+{
+  "name": "vibe-game-2",
+  "version": "1.0.0",
+  "description": "A Vampire Survivors-style game built with Phaser.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1"
+  },
+  "devDependencies": {
+    "vite": "^5.4.2"
+  }
+}
