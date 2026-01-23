@@ -39,6 +39,14 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     this.setRotation(angle);
   }
 
+  fireAtAngle(angle) {
+    this.setVelocity(
+      Math.cos(angle) * this.speed,
+      Math.sin(angle) * this.speed
+    );
+    this.setRotation(angle);
+  }
+
   static findNearestEnemy(player, enemies) {
     let nearest = null;
     let nearestDistance = Infinity;
@@ -64,11 +72,24 @@ export class Weapon {
     this.player = player;
     this.projectileGroup = projectileGroup;
     this.enemyGroup = enemyGroup;
-    this.fireRate = 1000; // ms between shots (2x slower)
+    this.fireRate = 1000; // ms between shots
     this.range = 300; // max targeting range
+    this.damage = 1; // damage per projectile
+    this.projectileCount = 1; // number of projectiles per shot
 
     // Start auto-firing
     this.fireTimer = scene.time.addEvent({
+      delay: this.fireRate,
+      callback: this.fire,
+      callbackScope: this,
+      loop: true
+    });
+  }
+
+  setFireRate(newRate) {
+    this.fireRate = Math.max(100, newRate); // Minimum 100ms fire rate
+    this.fireTimer.remove();
+    this.fireTimer = this.scene.time.addEvent({
       delay: this.fireRate,
       callback: this.fire,
       callbackScope: this,
@@ -80,16 +101,28 @@ export class Weapon {
     if (!this.player || !this.player.active) return;
 
     const nearestEnemy = Projectile.findNearestEnemy(this.player, this.enemyGroup);
-    
+
     if (nearestEnemy) {
       const distance = Phaser.Math.Distance.Between(
         this.player.x, this.player.y, nearestEnemy.x, nearestEnemy.y
       );
 
       if (distance <= this.range) {
-        const projectile = new Projectile(this.scene, this.player.x, this.player.y);
-        this.projectileGroup.add(projectile);
-        projectile.fire(nearestEnemy.x, nearestEnemy.y);
+        const baseAngle = Phaser.Math.Angle.Between(
+          this.player.x, this.player.y, nearestEnemy.x, nearestEnemy.y
+        );
+
+        // Fire multiple projectiles in a spread pattern
+        const spreadAngle = 0.15; // radians between each projectile
+        const startOffset = -((this.projectileCount - 1) / 2) * spreadAngle;
+
+        for (let i = 0; i < this.projectileCount; i++) {
+          const angle = baseAngle + startOffset + (i * spreadAngle);
+          const projectile = new Projectile(this.scene, this.player.x, this.player.y);
+          projectile.damage = this.damage;
+          this.projectileGroup.add(projectile);
+          projectile.fireAtAngle(angle);
+        }
       }
     }
   }

@@ -19,6 +19,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.speed = 200;
     this.maxHealth = 10;
     this.health = this.maxHealth;
+    this.magnetRange = 100; // Range for picking up experience shards
     this.setCollideWorldBounds(false);
     this.setDepth(10);
 

@@ -3,6 +3,8 @@ import { Player } from '../entities/Player.js';
 import { EnemySpawner } from '../systems/EnemySpawner.js';
 import { Weapon } from '../entities/Projectile.js';
 import { ExperienceShard } from '../entities/ExperienceShard.js';
+import { LevelSystem } from '../systems/LevelSystem.js';
+import { LevelUpUI } from '../ui/LevelUpUI.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -52,17 +54,69 @@ export class GameScene extends Phaser.Scene {
       loop: true
     });
 
-    // Experience
-    this.experience = 0;
-    this.expText = this.add.text(16, 16, 'EXP: 0', {
+    // Level system
+    this.levelSystem = new LevelSystem(this);
+    this.levelUpUI = new LevelUpUI(this);
+    this.isPaused = false;
+
+    // Create XP bar UI
+    this.createExpBar();
+  }
+
+  createExpBar() {
+    const barWidth = 200;
+    const barHeight = 10;
+    const x = 16;
+    const y = 72;
+
+    // Background
+    this.expBarBg = this.add.graphics();
+    this.expBarBg.fillStyle(0x000000, 0.8);
+    this.expBarBg.fillRoundedRect(x, y, barWidth, barHeight, 3);
+    this.expBarBg.lineStyle(2, 0x00ffff, 1);
+    this.expBarBg.strokeRoundedRect(x, y, barWidth, barHeight, 3);
+    this.expBarBg.setScrollFactor(0);
+    this.expBarBg.setDepth(100);
+
+    // XP fill bar
+    this.expBar = this.add.graphics();
+    this.expBar.setScrollFactor(0);
+    this.expBar.setDepth(101);
+
+    // Level text
+    this.levelText = this.add.text(x + barWidth + 10, y + barHeight / 2, 'Lv.1', {
       fontFamily: 'monospace',
-      fontSize: '24px',
+      fontSize: '14px',
       fill: '#00ffff',
       stroke: '#000',
-      strokeThickness: 4
+      strokeThickness: 2
     });
-    this.expText.setScrollFactor(0);
-    this.expText.setDepth(100);
+    this.levelText.setOrigin(0, 0.5);
+    this.levelText.setScrollFactor(0);
+    this.levelText.setDepth(100);
+
+    this.updateExpBar();
+  }
+
+  updateExpBar() {
+    const barWidth = 196;
+    const x = 18;
+    const y = 74;
+    const progress = this.levelSystem.getExpProgress();
+
+    this.expBar.clear();
+    this.expBar.fillStyle(0x00ffff, 1);
+    this.expBar.fillRoundedRect(x, y, barWidth * progress, 6, 2);
+
+    this.levelText.setText(`Lv.${this.levelSystem.level}`);
+  }
+
+  showLevelUpScreen() {
+    const upgrades = this.levelSystem.getRandomUpgrades(3);
+    this.levelUpUI.show(upgrades, (selectedUpgrade) => {
+      selectedUpgrade.apply(this.player, this.weapon);
+      this.updateExpBar();
+    });
   }
 
   createBackground() {
@@ -179,8 +233,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   handleProjectileHit(projectile, enemy) {
+    const damage = projectile.damage || 1;
     projectile.destroy();
-    const killed = enemy.takeDamage(1);
+    const killed = enemy.takeDamage(damage);
     if (killed) {
       // Spawn experience shard at enemy position
       this.spawnExpShard(enemy.x, enemy.y);
@@ -195,8 +250,12 @@ export class GameScene extends Phaser.Scene {
   handleExpPickup(player, shard) {
     const value = shard.collect();
     if (value > 0) {
-      this.experience += value;
-      this.expText.setText(`EXP: ${this.experience}`);
+      const leveledUp = this.levelSystem.addExperience(value);
+      this.updateExpBar();
+
+      if (leveledUp) {
+        this.showLevelUpScreen();
+      }
     }
   }
 

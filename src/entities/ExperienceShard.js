@@ -62,13 +62,14 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
   update(player) {
     if (!player || !this.active || this.collected) return;
 
-    // Check if within magnet range
+    // Check if within magnet range (use player's magnetRange for upgrades)
     const distance = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
-    
-    if (distance < this.magnetRange) {
+    const magnetRange = player.magnetRange || this.magnetRange;
+
+    if (distance < magnetRange) {
       // Move toward player
       const angle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
-      const speed = this.magnetSpeed * (1 - distance / this.magnetRange) + 100;
+      const speed = this.magnetSpeed * (1 - distance / magnetRange) + 100;
       this.setVelocity(
         Math.cos(angle) * speed,
         Math.sin(angle) * speed
