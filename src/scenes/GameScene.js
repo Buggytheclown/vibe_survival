@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Player } from '../entities/Player.js';
 import { EnemySpawner } from '../systems/EnemySpawner.js';
 import { Weapon } from '../entities/Projectile.js';
+import { ExperienceShard } from '../entities/ExperienceShard.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -26,6 +27,11 @@ export class GameScene extends Phaser.Scene {
       classType: Phaser.Physics.Arcade.Sprite
     });
 
+    // Create experience shards group
+    this.expShards = this.physics.add.group({
+      classType: Phaser.Physics.Arcade.Sprite
+    });
+
     // Setup enemy spawner
     this.enemySpawner = new EnemySpawner(this, this.enemies);
 
@@ -46,17 +52,17 @@ export class GameScene extends Phaser.Scene {
       loop: true
     });
 
-    // Score
-    this.score = 0;
-    this.scoreText = this.add.text(16, 16, 'Score: 0', {
+    // Experience
+    this.experience = 0;
+    this.expText = this.add.text(16, 16, 'EXP: 0', {
       fontFamily: 'monospace',
       fontSize: '24px',
-      fill: '#00ff88',
+      fill: '#00ffff',
       stroke: '#000',
       strokeThickness: 4
     });
-    this.scoreText.setScrollFactor(0);
-    this.scoreText.setDepth(100);
+    this.expText.setScrollFactor(0);
+    this.expText.setDepth(100);
   }
 
   createBackground() {
@@ -161,14 +167,36 @@ export class GameScene extends Phaser.Scene {
       null,
       this
     );
+
+    // Player picks up experience shard
+    this.physics.add.overlap(
+      this.player,
+      this.expShards,
+      this.handleExpPickup,
+      null,
+      this
+    );
   }
 
   handleProjectileHit(projectile, enemy) {
     projectile.destroy();
     const killed = enemy.takeDamage(1);
     if (killed) {
-      this.score += 10;
-      this.scoreText.setText(`Score: ${this.score}`);
+      // Spawn experience shard at enemy position
+      this.spawnExpShard(enemy.x, enemy.y);
+    }
+  }
+
+  spawnExpShard(x, y) {
+    const shard = new ExperienceShard(this, x, y, 10);
+    this.expShards.add(shard);
+  }
+
+  handleExpPickup(player, shard) {
+    const value = shard.collect();
+    if (value > 0) {
+      this.experience += value;
+      this.expText.setText(`EXP: ${this.experience}`);
     }
   }
 
@@ -192,6 +220,13 @@ export class GameScene extends Phaser.Scene {
     this.enemies.getChildren().forEach(enemy => {
       if (enemy.active) {
         enemy.update(this.player);
+      }
+    });
+
+    // Update experience shards (magnet effect)
+    this.expShards.getChildren().forEach(shard => {
+      if (shard.active) {
+        shard.update(this.player);
       }
     });
 

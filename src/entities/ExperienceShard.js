@@ -1,0 +1,96 @@
+import Phaser from 'phaser';
+
+export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
+  constructor(scene, x, y, value = 10) {
+    // Create shard texture if it doesn't exist
+    if (!scene.textures.exists('expShard')) {
+      const graphics = scene.add.graphics();
+      
+      // Outer glow
+      graphics.fillStyle(0x00ffff, 0.3);
+      graphics.fillCircle(10, 10, 10);
+      
+      // Inner crystal
+      graphics.fillStyle(0x00ffff, 0.8);
+      graphics.beginPath();
+      graphics.moveTo(10, 2);
+      graphics.lineTo(14, 10);
+      graphics.lineTo(10, 18);
+      graphics.lineTo(6, 10);
+      graphics.closePath();
+      graphics.fillPath();
+      
+      // Highlight
+      graphics.fillStyle(0xffffff, 0.6);
+      graphics.fillTriangle(10, 4, 12, 8, 8, 8);
+      
+      graphics.generateTexture('expShard', 20, 20);
+      graphics.destroy();
+    }
+
+    super(scene, x, y, 'expShard');
+
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+
+    this.value = value;
+    this.setDepth(3);
+    this.magnetRange = 100; // Distance at which shard starts moving toward player
+    this.magnetSpeed = 300;
+    this.collected = false;
+
+    // Add floating animation
+    scene.tweens.add({
+      targets: this,
+      y: y - 5,
+      duration: 500,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+
+    // Add subtle rotation
+    scene.tweens.add({
+      targets: this,
+      angle: 360,
+      duration: 3000,
+      repeat: -1,
+      ease: 'Linear'
+    });
+  }
+
+  update(player) {
+    if (!player || !this.active || this.collected) return;
+
+    // Check if within magnet range
+    const distance = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    
+    if (distance < this.magnetRange) {
+      // Move toward player
+      const angle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
+      const speed = this.magnetSpeed * (1 - distance / this.magnetRange) + 100;
+      this.setVelocity(
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed
+      );
+    } else {
+      this.setVelocity(0, 0);
+    }
+  }
+
+  collect() {
+    if (this.collected) return 0;
+    this.collected = true;
+    
+    // Quick scale up and fade out effect
+    this.scene.tweens.add({
+      targets: this,
+      scale: 1.5,
+      alpha: 0,
+      duration: 150,
+      onComplete: () => this.destroy()
+    });
+
+    return this.value;
+  }
+}
