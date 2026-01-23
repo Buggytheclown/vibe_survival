@@ -26,25 +26,25 @@ export class LevelSystem {
 
     // All possible upgrades
     this.upgrades = [
-      {
-        id: 'hp_up',
-        name: '+2 Max HP',
-        icon: '❤️',
-        apply: (player: Player, _weapon: Weapon) => {
-          player.maxHealth += 2;
-          player.health += 2;
-          player.updateHealthBar();
-        }
-      },
-      {
-        id: 'heal',
-        name: 'Heal 3 HP',
-        icon: '💚',
-        apply: (player: Player, _weapon: Weapon) => {
-          player.health = Math.min(player.health + 3, player.maxHealth);
-          player.updateHealthBar();
-        }
-      },
+      // {
+      //   id: 'hp_up',
+      //   name: '+2 Max HP',
+      //   icon: '❤️',
+      //   apply: (player: Player, _weapon: Weapon) => {
+      //     player.maxHealth += 2;
+      //     player.health += 2;
+      //     player.updateHealthBar();
+      //   }
+      // },
+      // {
+      //   id: 'heal',
+      //   name: 'Heal 3 HP',
+      //   icon: '💚',
+      //   apply: (player: Player, _weapon: Weapon) => {
+      //     player.health = Math.min(player.health + 3, player.maxHealth);
+      //     player.updateHealthBar();
+      //   }
+      // },
       {
         id: 'speed_up',
         name: '+15% Move Speed',
@@ -77,20 +77,28 @@ export class LevelSystem {
           weapon.projectileCount += 1;
         }
       },
-      {
-        id: 'range_up',
-        name: '+25% Range',
-        icon: '🎯',
-        apply: (_player: Player, weapon: Weapon) => {
-          weapon.range *= 1.25;
-        }
-      },
+      // {
+      //   id: 'range_up',
+      //   name: '+25% Range',
+      //   icon: '🎯',
+      //   apply: (_player: Player, weapon: Weapon) => {
+      //     weapon.range *= 1.25;
+      //   }
+      // },
       {
         id: 'magnet',
         name: '+50% Pickup Range',
         icon: '🧲',
         apply: (player: Player, _weapon: Weapon) => {
           player.magnetRange *= 1.5;
+        }
+      },
+      {
+        id: 'bounce',
+        name: '+1 Bounce',
+        icon: '🔄',
+        apply: (_player: Player, weapon: Weapon) => {
+          weapon.bounceCount += 1;
         }
       },
     ];

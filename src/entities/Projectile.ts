@@ -6,6 +6,8 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   speed: number;
   damage: number;
   lifespan: number;
+  bounceCount: number;
+  hitEnemies: Set<Enemy>;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     // Create projectile texture if it doesn't exist
@@ -28,6 +30,8 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     this.speed = 400;
     this.damage = 1;
     this.lifespan = 2000;
+    this.bounceCount = 0;
+    this.hitEnemies = new Set();
     this.setDepth(8);
 
     // Auto-destroy after lifespan
@@ -71,6 +75,40 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
 
     return nearest;
   }
+
+  static findNearestEnemyFrom(
+    x: number,
+    y: number,
+    enemies: Phaser.Physics.Arcade.Group,
+    exclude: Set<Enemy>
+  ): Enemy | null {
+    let nearest: Enemy | null = null;
+    let nearestDistance = Infinity;
+
+    enemies.getChildren().forEach((gameObject) => {
+      const enemy = gameObject as Enemy;
+      if (!enemy.active || exclude.has(enemy)) return;
+      const distance = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = enemy;
+      }
+    });
+
+    return nearest;
+  }
+
+  bounceToEnemy(enemy: Enemy): void {
+    this.hitEnemies.add(enemy);
+    this.bounceCount--;
+    
+    const angle = Phaser.Math.Angle.Between(this.x, this.y, enemy.x, enemy.y);
+    this.setVelocity(
+      Math.cos(angle) * this.speed,
+      Math.sin(angle) * this.speed
+    );
+    this.setRotation(angle);
+  }
 }
 
 export class Weapon {
@@ -82,6 +120,7 @@ export class Weapon {
   range: number;
   damage: number;
   projectileCount: number;
+  bounceCount: number;
   fireTimer: Phaser.Time.TimerEvent;
 
   constructor(
@@ -98,6 +137,7 @@ export class Weapon {
     this.range = 300;
     this.damage = 1;
     this.projectileCount = 1;
+    this.bounceCount = 0;
 
     // Start auto-firing
     this.fireTimer = scene.time.addEvent({
@@ -142,6 +182,7 @@ export class Weapon {
           const angle = baseAngle + startOffset + (i * spreadAngle);
           const projectile = new Projectile(this.scene, this.player.x, this.player.y);
           projectile.damage = this.damage;
+          projectile.bounceCount = this.bounceCount;
           this.projectileGroup.add(projectile);
           projectile.fireAtAngle(angle);
         }

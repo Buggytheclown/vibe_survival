@@ -55,8 +55,8 @@ export class EnemySpawner {
   }
 
   increaseDifficulty(): void {
-    if (this.spawnInterval > 500) {
-      this.setSpawnInterval(this.spawnInterval - 100);
+    if (this.spawnInterval > 200) {
+      this.setSpawnInterval(this.spawnInterval - 200);
     }
     if (this.maxEnemies < 100) {
       this.maxEnemies += 5;

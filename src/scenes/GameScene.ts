@@ -64,9 +64,9 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
     this.cameras.main.setZoom(1);
 
-    // Difficulty timer - increase every 30 seconds
+    // Difficulty timer - increase every 10 seconds
     this.time.addEvent({
-      delay: 30000,
+      delay: 10000,
       callback: () => this.enemySpawner.increaseDifficulty(),
       loop: true
     });
@@ -255,12 +255,33 @@ export class GameScene extends Phaser.Scene {
   ): void {
     const projectile = projectileObj as Projectile;
     const enemy = enemyObj as Enemy;
+    
+    // Skip if we already hit this enemy (for bouncing projectiles)
+    if (projectile.hitEnemies.has(enemy)) return;
+    
     const damage = projectile.damage || 1;
-    projectile.destroy();
     const killed = enemy.takeDamage(damage);
+    
     if (killed) {
       this.spawnExpShard(enemy.x, enemy.y);
     }
+
+    // Check if projectile can bounce
+    if (projectile.bounceCount > 0) {
+      const nextEnemy = Projectile.findNearestEnemyFrom(
+        projectile.x,
+        projectile.y,
+        this.enemies,
+        projectile.hitEnemies
+      );
+      
+      if (nextEnemy) {
+        projectile.bounceToEnemy(nextEnemy);
+        return;
+      }
+    }
+    
+    projectile.destroy();
   }
 
   private spawnExpShard(x: number, y: number): void {
