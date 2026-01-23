@@ -21,7 +21,7 @@ export class LevelSystem {
     this.scene = scene;
     this.level = 1;
     this.experience = 0;
-    this.expToNextLevel = 100;
+    this.expToNextLevel = 50;
     this.expScaling = 1.5;
 
     // All possible upgrades

@@ -16,7 +16,7 @@ export class EnemySpawner {
     this.enemyGroup = enemyGroup;
     this.spawnRadius = 500;
     this.minSpawnRadius = 400;
-    this.spawnInterval = 1500;
+    this.spawnInterval = 1000;
     this.maxEnemies = 50;
 
     // Start spawning
@@ -43,10 +43,20 @@ export class EnemySpawner {
     this.enemyGroup.add(enemy);
   }
 
+  setSpawnInterval(interval: number): void {
+    this.spawnInterval = Math.max(200, interval);
+    this.spawnTimer.remove();
+    this.spawnTimer = this.scene.time.addEvent({
+      delay: this.spawnInterval,
+      callback: this.spawnEnemy,
+      callbackScope: this,
+      loop: true
+    });
+  }
+
   increaseDifficulty(): void {
     if (this.spawnInterval > 500) {
-      this.spawnInterval -= 100;
-      this.spawnTimer.delay = this.spawnInterval;
+      this.setSpawnInterval(this.spawnInterval - 100);
     }
     if (this.maxEnemies < 100) {
       this.maxEnemies += 5;
