@@ -1,17 +1,34 @@
 import Phaser from 'phaser';
-import { Player } from '../entities/Player.js';
-import { EnemySpawner } from '../systems/EnemySpawner.js';
-import { Weapon } from '../entities/Projectile.js';
-import { ExperienceShard } from '../entities/ExperienceShard.js';
-import { LevelSystem } from '../systems/LevelSystem.js';
-import { LevelUpUI } from '../ui/LevelUpUI.js';
+import { Player } from '../entities/Player';
+import { Enemy } from '../entities/Enemy';
+import { EnemySpawner } from '../systems/EnemySpawner';
+import { Projectile, Weapon } from '../entities/Projectile';
+import { ExperienceShard } from '../entities/ExperienceShard';
+import { LevelSystem } from '../systems/LevelSystem';
+import { LevelUpUI } from '../ui/LevelUpUI';
 
 export class GameScene extends Phaser.Scene {
+  player!: Player;
+  enemies!: Phaser.Physics.Arcade.Group;
+  projectiles!: Phaser.Physics.Arcade.Group;
+  expShards!: Phaser.Physics.Arcade.Group;
+  enemySpawner!: EnemySpawner;
+  weapon!: Weapon;
+  levelSystem!: LevelSystem;
+  levelUpUI!: LevelUpUI;
+  isPaused: boolean = false;
+
+  private background!: Phaser.GameObjects.TileSprite;
+  private decorations!: Phaser.GameObjects.Group;
+  private expBarBg!: Phaser.GameObjects.Graphics;
+  private expBar!: Phaser.GameObjects.Graphics;
+  private levelText!: Phaser.GameObjects.Text;
+
   constructor() {
     super({ key: 'GameScene' });
   }
 
-  create() {
+  create(): void {
     // Create infinite grid background
     this.createBackground();
 
@@ -63,7 +80,7 @@ export class GameScene extends Phaser.Scene {
     this.createExpBar();
   }
 
-  createExpBar() {
+  private createExpBar(): void {
     const barWidth = 200;
     const barHeight = 10;
     const x = 16;
@@ -87,7 +104,7 @@ export class GameScene extends Phaser.Scene {
     this.levelText = this.add.text(x + barWidth + 10, y + barHeight / 2, 'Lv.1', {
       fontFamily: 'monospace',
       fontSize: '14px',
-      fill: '#00ffff',
+      color: '#00ffff',
       stroke: '#000',
       strokeThickness: 2
     });
@@ -98,7 +115,7 @@ export class GameScene extends Phaser.Scene {
     this.updateExpBar();
   }
 
-  updateExpBar() {
+  private updateExpBar(): void {
     const barWidth = 196;
     const x = 18;
     const y = 74;
@@ -111,7 +128,7 @@ export class GameScene extends Phaser.Scene {
     this.levelText.setText(`Lv.${this.levelSystem.level}`);
   }
 
-  showLevelUpScreen() {
+  private showLevelUpScreen(): void {
     const upgrades = this.levelSystem.getRandomUpgrades(3);
     this.levelUpUI.show(upgrades, (selectedUpgrade) => {
       selectedUpgrade.apply(this.player, this.weapon);
@@ -119,7 +136,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  createBackground() {
+  private createBackground(): void {
     const tileSize = 128;
     const graphics = this.add.graphics();
 
@@ -133,7 +150,7 @@ export class GameScene extends Phaser.Scene {
       const y = Phaser.Math.Between(0, tileSize);
       const shade = Phaser.Math.Between(0x1f3d1f, 0x2d4a2d);
       graphics.fillStyle(shade, 0.6);
-      
+
       // Small grass blades
       graphics.fillRect(x, y, 2, Phaser.Math.Between(3, 8));
     }
@@ -162,7 +179,7 @@ export class GameScene extends Phaser.Scene {
     this.createDecorations();
   }
 
-  createDecorations() {
+  private createDecorations(): void {
     this.decorations = this.add.group();
     const decorationCount = 100;
 
@@ -172,7 +189,7 @@ export class GameScene extends Phaser.Scene {
       const type = Phaser.Math.Between(0, 2);
 
       const graphics = this.add.graphics();
-      
+
       if (type === 0) {
         // Small rock
         graphics.fillStyle(0x3d3d3d, 0.8);
@@ -203,13 +220,13 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  setupCollisions() {
+  private setupCollisions(): void {
     // Projectile hits enemy
     this.physics.add.overlap(
       this.projectiles,
       this.enemies,
-      this.handleProjectileHit,
-      null,
+      this.handleProjectileHit as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+      undefined,
       this
     );
 
@@ -217,8 +234,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(
       this.player,
       this.enemies,
-      this.handlePlayerHit,
-      null,
+      this.handlePlayerHit as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+      undefined,
       this
     );
 
@@ -226,28 +243,36 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(
       this.player,
       this.expShards,
-      this.handleExpPickup,
-      null,
+      this.handleExpPickup as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+      undefined,
       this
     );
   }
 
-  handleProjectileHit(projectile, enemy) {
+  private handleProjectileHit(
+    projectileObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile,
+    enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
+  ): void {
+    const projectile = projectileObj as Projectile;
+    const enemy = enemyObj as Enemy;
     const damage = projectile.damage || 1;
     projectile.destroy();
     const killed = enemy.takeDamage(damage);
     if (killed) {
-      // Spawn experience shard at enemy position
       this.spawnExpShard(enemy.x, enemy.y);
     }
   }
 
-  spawnExpShard(x, y) {
+  private spawnExpShard(x: number, y: number): void {
     const shard = new ExperienceShard(this, x, y, 10);
     this.expShards.add(shard);
   }
 
-  handleExpPickup(player, shard) {
+  private handleExpPickup(
+    _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile,
+    shardObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
+  ): void {
+    const shard = shardObj as ExperienceShard;
     const value = shard.collect();
     if (value > 0) {
       const leveledUp = this.levelSystem.addExperience(value);
@@ -259,22 +284,28 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  handlePlayerHit(player, enemy) {
+  private handlePlayerHit(
+    playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile,
+    enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile
+  ): void {
+    const player = playerObj as Player;
+    const enemy = enemyObj as Enemy;
+    
     // Flash red effect
     this.cameras.main.flash(100, 255, 0, 0);
-    
+
     // Player takes damage
     const isDead = player.takeDamage(1);
-    
+
     // Destroy the enemy that touched player
     enemy.destroyEnemy();
-    
+
     if (isDead) {
       this.handleGameOver();
     }
   }
 
-  handleGameOver() {
+  private handleGameOver(): void {
     // Stop all timers
     this.weapon.fireTimer.remove();
     this.enemySpawner.spawnTimer.remove();
@@ -283,7 +314,7 @@ export class GameScene extends Phaser.Scene {
     const gameOverText = this.add.text(400, 300, 'GAME OVER', {
       fontFamily: 'monospace',
       fontSize: '48px',
-      fill: '#ff4757',
+      color: '#ff4757',
       stroke: '#000',
       strokeThickness: 6
     });
@@ -294,7 +325,7 @@ export class GameScene extends Phaser.Scene {
     const restartText = this.add.text(400, 360, 'Press R to restart', {
       fontFamily: 'monospace',
       fontSize: '20px',
-      fill: '#ffffff',
+      color: '#ffffff',
       stroke: '#000',
       strokeThickness: 3
     });
@@ -303,7 +334,7 @@ export class GameScene extends Phaser.Scene {
     restartText.setDepth(200);
 
     // Listen for restart
-    this.input.keyboard.once('keydown-R', () => {
+    this.input.keyboard?.once('keydown-R', () => {
       this.scene.restart();
     });
 
@@ -312,21 +343,23 @@ export class GameScene extends Phaser.Scene {
     this.player.speed = 0;
   }
 
-  update() {
+  update(): void {
     // Update player
     if (this.player) {
       this.player.update();
     }
 
     // Update all enemies
-    this.enemies.getChildren().forEach(enemy => {
+    this.enemies.getChildren().forEach((gameObject) => {
+      const enemy = gameObject as Enemy;
       if (enemy.active) {
         enemy.update(this.player);
       }
     });
 
     // Update experience shards (magnet effect)
-    this.expShards.getChildren().forEach(shard => {
+    this.expShards.getChildren().forEach((gameObject) => {
+      const shard = gameObject as ExperienceShard;
       if (shard.active) {
         shard.update(this.player);
       }

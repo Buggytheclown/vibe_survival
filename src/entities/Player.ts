@@ -1,7 +1,26 @@
 import Phaser from 'phaser';
 
+interface PlayerCursors {
+  up: Phaser.Input.Keyboard.Key;
+  down: Phaser.Input.Keyboard.Key;
+  left: Phaser.Input.Keyboard.Key;
+  right: Phaser.Input.Keyboard.Key;
+}
+
 export class Player extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y) {
+  declare body: Phaser.Physics.Arcade.Body;
+  
+  speed: number;
+  maxHealth: number;
+  health: number;
+  magnetRange: number;
+  cursors: PlayerCursors;
+  
+  private hpBarBg!: Phaser.GameObjects.Graphics;
+  private hpBar!: Phaser.GameObjects.Graphics;
+  private hpText!: Phaser.GameObjects.Text;
+
+  constructor(scene: Phaser.Scene, x: number, y: number) {
     // Create a graphics texture for the player
     const graphics = scene.add.graphics();
     graphics.fillStyle(0x00ff88, 1);
@@ -19,7 +38,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.speed = 200;
     this.maxHealth = 10;
     this.health = this.maxHealth;
-    this.magnetRange = 100; // Range for picking up experience shards
+    this.magnetRange = 100;
     this.setCollideWorldBounds(false);
     this.setDepth(10);
 
@@ -27,15 +46,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.createHealthBar(scene);
 
     // Setup WASD controls
+    const keyboard = scene.input.keyboard;
+    if (!keyboard) {
+      throw new Error('Keyboard input not available');
+    }
+    
     this.cursors = {
-      up: scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
-      down: scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
-      left: scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
-      right: scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D)
+      up: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+      down: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+      left: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+      right: keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D)
     };
   }
 
-  createHealthBar(scene) {
+  private createHealthBar(scene: Phaser.Scene): void {
     const barWidth = 200;
     const barHeight = 16;
     const x = 16;
@@ -60,7 +84,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.hpText = scene.add.text(x + barWidth / 2, y + barHeight / 2, `${this.health}/${this.maxHealth}`, {
       fontFamily: 'monospace',
       fontSize: '12px',
-      fill: '#ffffff',
+      color: '#ffffff',
       stroke: '#000',
       strokeThickness: 2
     });
@@ -69,7 +93,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.hpText.setDepth(102);
   }
 
-  updateHealthBar() {
+  updateHealthBar(): void {
     const barWidth = 196;
     const barHeight = 12;
     const x = 18;
@@ -77,7 +101,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const healthPercent = this.health / this.maxHealth;
 
     this.hpBar.clear();
-    
+
     // Color based on health
     let color = 0x00ff88;
     if (healthPercent <= 0.3) color = 0xff4757;
@@ -91,7 +115,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  takeDamage(amount = 1) {
+  takeDamage(amount: number = 1): boolean {
     this.health -= amount;
     if (this.health < 0) this.health = 0;
     this.updateHealthBar();
@@ -105,7 +129,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.health <= 0;
   }
 
-  update() {
+  update(): void {
     // Reset velocity
     this.setVelocity(0);
 

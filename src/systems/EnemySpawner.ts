@@ -1,12 +1,22 @@
-import { Enemy } from '../entities/Enemy.js';
+import Phaser from 'phaser';
+import { Enemy } from '../entities/Enemy';
+import { GameScene } from '../scenes/GameScene';
 
 export class EnemySpawner {
-  constructor(scene, enemyGroup) {
+  scene: GameScene;
+  enemyGroup: Phaser.Physics.Arcade.Group;
+  spawnRadius: number;
+  minSpawnRadius: number;
+  spawnInterval: number;
+  maxEnemies: number;
+  spawnTimer: Phaser.Time.TimerEvent;
+
+  constructor(scene: GameScene, enemyGroup: Phaser.Physics.Arcade.Group) {
     this.scene = scene;
     this.enemyGroup = enemyGroup;
-    this.spawnRadius = 500; // Distance from player to spawn
-    this.minSpawnRadius = 400; // Minimum distance (outside camera view)
-    this.spawnInterval = 1500; // ms between spawns
+    this.spawnRadius = 500;
+    this.minSpawnRadius = 400;
+    this.spawnInterval = 1500;
     this.maxEnemies = 50;
 
     // Start spawning
@@ -18,7 +28,7 @@ export class EnemySpawner {
     });
   }
 
-  spawnEnemy() {
+  spawnEnemy(): void {
     const player = this.scene.player;
     if (!player || this.enemyGroup.getLength() >= this.maxEnemies) return;
 
@@ -33,8 +43,7 @@ export class EnemySpawner {
     this.enemyGroup.add(enemy);
   }
 
-  // Gradually increase difficulty
-  increaseDifficulty() {
+  increaseDifficulty(): void {
     if (this.spawnInterval > 500) {
       this.spawnInterval -= 100;
       this.spawnTimer.delay = this.spawnInterval;

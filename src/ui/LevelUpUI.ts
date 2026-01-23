@@ -1,14 +1,28 @@
+import { GameScene } from '../scenes/GameScene';
+import { Upgrade } from '../systems/LevelSystem';
+
+interface CardElements {
+  card: Phaser.GameObjects.Rectangle;
+  icon: Phaser.GameObjects.Text;
+  name: Phaser.GameObjects.Text;
+}
+
 export class LevelUpUI {
-  constructor(scene) {
+  scene: GameScene;
+  overlay: Phaser.GameObjects.Rectangle | null;
+  title: Phaser.GameObjects.Text | null;
+  subtitle: Phaser.GameObjects.Text | null;
+  cards: CardElements[];
+
+  constructor(scene: GameScene) {
     this.scene = scene;
-    this.container = null;
     this.overlay = null;
     this.title = null;
     this.subtitle = null;
     this.cards = [];
   }
 
-  show(upgrades, onSelect) {
+  show(upgrades: Upgrade[], onSelect: (upgrade: Upgrade) => void): void {
     // Pause the game
     this.scene.physics.pause();
     this.scene.isPaused = true;
@@ -30,7 +44,7 @@ export class LevelUpUI {
     this.title = this.scene.add.text(400, 80, 'LEVEL UP!', {
       fontFamily: 'monospace',
       fontSize: '48px',
-      fill: '#ffd700',
+      color: '#ffd700',
       stroke: '#000',
       strokeThickness: 6
     });
@@ -51,7 +65,7 @@ export class LevelUpUI {
     this.subtitle = this.scene.add.text(400, 130, 'Choose an upgrade', {
       fontFamily: 'monospace',
       fontSize: '20px',
-      fill: '#ffffff'
+      color: '#ffffff'
     });
     this.subtitle.setOrigin(0.5);
     this.subtitle.setScrollFactor(0);
@@ -105,7 +119,7 @@ export class LevelUpUI {
       const name = this.scene.add.text(x, y + 40, upgrade.name, {
         fontFamily: 'monospace',
         fontSize: '16px',
-        fill: '#ffffff',
+        color: '#ffffff',
         align: 'center',
         wordWrap: { width: cardWidth - 20 }
       });
@@ -156,7 +170,7 @@ export class LevelUpUI {
     });
   }
 
-  hide() {
+  hide(): void {
     // Clean up all UI elements
     if (this.overlay) this.overlay.destroy();
     if (this.title) this.title.destroy();

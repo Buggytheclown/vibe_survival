@@ -1,7 +1,15 @@
 import Phaser from 'phaser';
+import { Player } from './Player';
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y) {
+  speed: number;
+  maxHealth: number;
+  health: number;
+  
+  private hpBarBg!: Phaser.GameObjects.Graphics;
+  private hpBar!: Phaser.GameObjects.Graphics;
+
+  constructor(scene: Phaser.Scene, x: number, y: number) {
     // Create enemy texture if it doesn't exist
     if (!scene.textures.exists('enemy')) {
       const graphics = scene.add.graphics();
@@ -27,7 +35,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.createHealthBar();
   }
 
-  createHealthBar() {
+  private createHealthBar(): void {
     const barWidth = 28;
     const barHeight = 4;
     const barY = -18;
@@ -44,7 +52,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.updateHealthBar();
   }
 
-  updateHealthBar() {
+  private updateHealthBar(): void {
     const barWidth = 26;
     const barHeight = 2;
     const barY = -17;
@@ -55,7 +63,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.hpBar.fillRect(-barWidth / 2, barY, barWidth * healthPercent, barHeight);
   }
 
-  update(player) {
+  update(player: Player): void {
     if (!player || !this.active) return;
 
     // Move toward player
@@ -72,7 +80,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  takeDamage(amount = 1) {
+  takeDamage(amount: number = 1): boolean {
     this.health -= amount;
     this.updateHealthBar();
 
@@ -89,7 +97,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     return false;
   }
 
-  destroyEnemy() {
+  destroyEnemy(): void {
     if (this.hpBarBg) this.hpBarBg.destroy();
     if (this.hpBar) this.hpBar.destroy();
     this.destroy();

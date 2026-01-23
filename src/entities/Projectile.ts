@@ -1,7 +1,13 @@
 import Phaser from 'phaser';
+import { Player } from './Player';
+import { Enemy } from './Enemy';
 
 export class Projectile extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y) {
+  speed: number;
+  damage: number;
+  lifespan: number;
+
+  constructor(scene: Phaser.Scene, x: number, y: number) {
     // Create projectile texture if it doesn't exist
     if (!scene.textures.exists('projectile')) {
       const graphics = scene.add.graphics();
@@ -21,7 +27,7 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
 
     this.speed = 400;
     this.damage = 1;
-    this.lifespan = 2000; // ms before auto-destroy
+    this.lifespan = 2000;
     this.setDepth(8);
 
     // Auto-destroy after lifespan
@@ -30,7 +36,7 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
-  fire(targetX, targetY) {
+  fire(targetX: number, targetY: number): void {
     const angle = Phaser.Math.Angle.Between(this.x, this.y, targetX, targetY);
     this.setVelocity(
       Math.cos(angle) * this.speed,
@@ -39,7 +45,7 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     this.setRotation(angle);
   }
 
-  fireAtAngle(angle) {
+  fireAtAngle(angle: number): void {
     this.setVelocity(
       Math.cos(angle) * this.speed,
       Math.sin(angle) * this.speed
@@ -47,11 +53,12 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     this.setRotation(angle);
   }
 
-  static findNearestEnemy(player, enemies) {
-    let nearest = null;
+  static findNearestEnemy(player: Player, enemies: Phaser.Physics.Arcade.Group): Enemy | null {
+    let nearest: Enemy | null = null;
     let nearestDistance = Infinity;
 
-    enemies.getChildren().forEach(enemy => {
+    enemies.getChildren().forEach((gameObject) => {
+      const enemy = gameObject as Enemy;
       if (!enemy.active) return;
       const distance = Phaser.Math.Distance.Between(
         player.x, player.y, enemy.x, enemy.y
@@ -67,15 +74,30 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
 }
 
 export class Weapon {
-  constructor(scene, player, projectileGroup, enemyGroup) {
+  scene: Phaser.Scene;
+  player: Player;
+  projectileGroup: Phaser.Physics.Arcade.Group;
+  enemyGroup: Phaser.Physics.Arcade.Group;
+  fireRate: number;
+  range: number;
+  damage: number;
+  projectileCount: number;
+  fireTimer: Phaser.Time.TimerEvent;
+
+  constructor(
+    scene: Phaser.Scene,
+    player: Player,
+    projectileGroup: Phaser.Physics.Arcade.Group,
+    enemyGroup: Phaser.Physics.Arcade.Group
+  ) {
     this.scene = scene;
     this.player = player;
     this.projectileGroup = projectileGroup;
     this.enemyGroup = enemyGroup;
-    this.fireRate = 1000; // ms between shots
-    this.range = 300; // max targeting range
-    this.damage = 1; // damage per projectile
-    this.projectileCount = 1; // number of projectiles per shot
+    this.fireRate = 1000;
+    this.range = 300;
+    this.damage = 1;
+    this.projectileCount = 1;
 
     // Start auto-firing
     this.fireTimer = scene.time.addEvent({
@@ -86,8 +108,8 @@ export class Weapon {
     });
   }
 
-  setFireRate(newRate) {
-    this.fireRate = Math.max(100, newRate); // Minimum 100ms fire rate
+  setFireRate(newRate: number): void {
+    this.fireRate = Math.max(100, newRate);
     this.fireTimer.remove();
     this.fireTimer = this.scene.time.addEvent({
       delay: this.fireRate,
@@ -97,7 +119,7 @@ export class Weapon {
     });
   }
 
-  fire() {
+  fire(): void {
     if (!this.player || !this.player.active) return;
 
     const nearestEnemy = Projectile.findNearestEnemy(this.player, this.enemyGroup);
@@ -113,7 +135,7 @@ export class Weapon {
         );
 
         // Fire multiple projectiles in a spread pattern
-        const spreadAngle = 0.15; // radians between each projectile
+        const spreadAngle = 0.15;
         const startOffset = -((this.projectileCount - 1) / 2) * spreadAngle;
 
         for (let i = 0; i < this.projectileCount; i++) {

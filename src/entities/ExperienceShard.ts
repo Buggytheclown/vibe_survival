@@ -1,15 +1,21 @@
 import Phaser from 'phaser';
+import { Player } from './Player';
 
 export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y, value = 10) {
+  value: number;
+  magnetRange: number;
+  magnetSpeed: number;
+  collected: boolean;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, value: number = 10) {
     // Create shard texture if it doesn't exist
     if (!scene.textures.exists('expShard')) {
       const graphics = scene.add.graphics();
-      
+
       // Outer glow
       graphics.fillStyle(0x00ffff, 0.3);
       graphics.fillCircle(10, 10, 10);
-      
+
       // Inner crystal
       graphics.fillStyle(0x00ffff, 0.8);
       graphics.beginPath();
@@ -19,11 +25,11 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
       graphics.lineTo(6, 10);
       graphics.closePath();
       graphics.fillPath();
-      
+
       // Highlight
       graphics.fillStyle(0xffffff, 0.6);
       graphics.fillTriangle(10, 4, 12, 8, 8, 8);
-      
+
       graphics.generateTexture('expShard', 20, 20);
       graphics.destroy();
     }
@@ -35,7 +41,7 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
 
     this.value = value;
     this.setDepth(3);
-    this.magnetRange = 100; // Distance at which shard starts moving toward player
+    this.magnetRange = 100;
     this.magnetSpeed = 300;
     this.collected = false;
 
@@ -59,7 +65,7 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
-  update(player) {
+  update(player: Player): void {
     if (!player || !this.active || this.collected) return;
 
     // Check if within magnet range (use player's magnetRange for upgrades)
@@ -79,10 +85,10 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  collect() {
+  collect(): number {
     if (this.collected) return 0;
     this.collected = true;
-    
+
     // Quick scale up and fade out effect
     this.scene.tweens.add({
       targets: this,

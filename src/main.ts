@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { GameScene } from './scenes/GameScene.js';
+import { GameScene } from './scenes/GameScene';
 
-const config = {
+const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   width: 800,
   height: 600,
@@ -17,4 +17,4 @@ const config = {
   scene: [GameScene]
 };
 
-const game = new Phaser.Game(config);
+new Phaser.Game(config);
