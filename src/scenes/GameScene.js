@@ -204,10 +204,53 @@ export class GameScene extends Phaser.Scene {
     // Flash red effect
     this.cameras.main.flash(100, 255, 0, 0);
     
-    // Destroy the enemy that touched player
-    enemy.destroy();
+    // Player takes damage
+    const isDead = player.takeDamage(1);
     
-    // Optional: Add damage/health system here
+    // Destroy the enemy that touched player
+    enemy.destroyEnemy();
+    
+    if (isDead) {
+      this.handleGameOver();
+    }
+  }
+
+  handleGameOver() {
+    // Stop all timers
+    this.weapon.fireTimer.remove();
+    this.enemySpawner.spawnTimer.remove();
+
+    // Show game over text
+    const gameOverText = this.add.text(400, 300, 'GAME OVER', {
+      fontFamily: 'monospace',
+      fontSize: '48px',
+      fill: '#ff4757',
+      stroke: '#000',
+      strokeThickness: 6
+    });
+    gameOverText.setOrigin(0.5);
+    gameOverText.setScrollFactor(0);
+    gameOverText.setDepth(200);
+
+    const restartText = this.add.text(400, 360, 'Press R to restart', {
+      fontFamily: 'monospace',
+      fontSize: '20px',
+      fill: '#ffffff',
+      stroke: '#000',
+      strokeThickness: 3
+    });
+    restartText.setOrigin(0.5);
+    restartText.setScrollFactor(0);
+    restartText.setDepth(200);
+
+    // Listen for restart
+    this.input.keyboard.once('keydown-R', () => {
+      this.scene.restart();
+    });
+
+    // Freeze player
+    this.player.setVelocity(0);
+    this.player.speed = 0;
   }
 
   update() {

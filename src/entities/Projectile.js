@@ -64,7 +64,7 @@ export class Weapon {
     this.player = player;
     this.projectileGroup = projectileGroup;
     this.enemyGroup = enemyGroup;
-    this.fireRate = 500; // ms between shots
+    this.fireRate = 1000; // ms between shots (2x slower)
     this.range = 300; // max targeting range
 
     // Start auto-firing

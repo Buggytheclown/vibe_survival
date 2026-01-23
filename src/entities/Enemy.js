@@ -19,8 +19,40 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
     // Enemy properties
     this.speed = 80;
-    this.health = 1;
+    this.maxHealth = 2;
+    this.health = this.maxHealth;
     this.setDepth(5);
+
+    // Create HP bar
+    this.createHealthBar();
+  }
+
+  createHealthBar() {
+    const barWidth = 28;
+    const barHeight = 4;
+    const barY = -18;
+
+    // Background (dark)
+    this.hpBarBg = this.scene.add.graphics();
+    this.hpBarBg.fillStyle(0x000000, 0.7);
+    this.hpBarBg.fillRect(-barWidth / 2, barY, barWidth, barHeight);
+    this.hpBarBg.setDepth(6);
+
+    // Health bar (red)
+    this.hpBar = this.scene.add.graphics();
+    this.hpBar.setDepth(7);
+    this.updateHealthBar();
+  }
+
+  updateHealthBar() {
+    const barWidth = 26;
+    const barHeight = 2;
+    const barY = -17;
+    const healthPercent = this.health / this.maxHealth;
+
+    this.hpBar.clear();
+    this.hpBar.fillStyle(0xff4757, 1);
+    this.hpBar.fillRect(-barWidth / 2, barY, barWidth * healthPercent, barHeight);
   }
 
   update(player) {
@@ -32,14 +64,34 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       Math.cos(angle) * this.speed,
       Math.sin(angle) * this.speed
     );
+
+    // Update HP bar position
+    if (this.hpBarBg && this.hpBar) {
+      this.hpBarBg.setPosition(this.x, this.y);
+      this.hpBar.setPosition(this.x, this.y);
+    }
   }
 
   takeDamage(amount = 1) {
     this.health -= amount;
+    this.updateHealthBar();
+
+    // Flash white on hit
+    this.setTint(0xffffff);
+    this.scene.time.delayedCall(100, () => {
+      if (this.active) this.clearTint();
+    });
+
     if (this.health <= 0) {
-      this.destroy();
+      this.destroyEnemy();
       return true;
     }
     return false;
+  }
+
+  destroyEnemy() {
+    if (this.hpBarBg) this.hpBarBg.destroy();
+    if (this.hpBar) this.hpBar.destroy();
+    this.destroy();
   }
 }
