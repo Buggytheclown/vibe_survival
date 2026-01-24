@@ -10,6 +10,7 @@ import { Camp } from '../entities/Camp';
 import { Background } from '../systems/Background';
 import { ExpBarUI } from '../ui/ExpBarUI';
 import { DifficultyUI } from '../ui/DifficultyUI';
+import { EnemyCountUI } from '../ui/EnemyCountUI';
 
 export class GameScene extends Phaser.Scene {
   player!: Player;
@@ -26,6 +27,7 @@ export class GameScene extends Phaser.Scene {
   private background!: Background;
   private expBarUI!: ExpBarUI;
   private difficultyUI!: DifficultyUI;
+  private enemyCountUI!: EnemyCountUI;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -79,6 +81,7 @@ export class GameScene extends Phaser.Scene {
     // Create UI elements
     this.expBarUI = new ExpBarUI(this, this.levelSystem);
     this.difficultyUI = new DifficultyUI(this);
+    this.enemyCountUI = new EnemyCountUI(this);
   }
 
   private showLevelUpScreen(): void {
@@ -133,6 +136,7 @@ export class GameScene extends Phaser.Scene {
     
     if (killed) {
       this.spawnExpShard(enemy.x, enemy.y);
+      this.enemyCountUI.addKill();
     }
 
     // Check if projectile can bounce
@@ -243,6 +247,7 @@ export class GameScene extends Phaser.Scene {
     if (this.enemySpawner) {
       this.enemySpawner.update();
       this.difficultyUI.update(this.enemySpawner.getDistanceDifficulty());
+      this.enemyCountUI.update(this.enemies.countActive(true));
     }
 
     // Update all enemies (pass camp so they avoid it)
