@@ -8,11 +8,11 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private static animationsCreated: boolean = false;
 
   /** Call this in scene preload() to load enemy assets */
-  // Load slime sprite sheet (2048x600, 8 columns x 4 rows = 256x150 per frame)
+  // Load slime sprite sheet (2048x600, 8 columns x 3 rows = 256x200 per frame)
   static preload(scene: Phaser.Scene): void {
     scene.load.spritesheet('slime', 'assets/slime.png', {
       frameWidth: 256,
-      frameHeight: 150
+      frameHeight: 200
     });
   }
 
@@ -247,7 +247,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (Enemy.animationsCreated) return;
     Enemy.animationsCreated = true;
 
-    // Row 0: Idle/bounce animation (frames 0-7) - used for both idle and move
     scene.anims.create({
       key: 'slime-idle',
       frames: scene.anims.generateFrameNumbers('slime', { start: 0, end: 7 }),
@@ -255,7 +254,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       repeat: -1
     });
 
-    // Move uses same bounce animation but faster
     scene.anims.create({
       key: 'slime-move',
       frames: scene.anims.generateFrameNumbers('slime', { start: 0, end: 7 }),
@@ -263,18 +261,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       repeat: -1
     });
 
-    // Row 2: Hurt animation (frames 16-23)
     scene.anims.create({
       key: 'slime-hurt',
-      frames: scene.anims.generateFrameNumbers('slime', { start: 16, end: 20 }),
-      frameRate: 12,
+      frames: scene.anims.generateFrameNumbers('slime', { start: 12, end: 15 }),
+      frameRate: 5,
       repeat: 0
     });
 
-    // Row 3: Die animation (frames 24-28)
     scene.anims.create({
       key: 'slime-die',
-      frames: scene.anims.generateFrameNumbers('slime', { start: 24, end: 28 }),
+      frames: scene.anims.generateFrameNumbers('slime', { start: 16, end: 20 }),
       frameRate: 10,
       repeat: 0
     });
