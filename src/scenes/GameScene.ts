@@ -33,6 +33,7 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     Enemy.preload(this);
+    Player.preload(this);
   }
 
   create(): void {
