@@ -6,6 +6,9 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
   magnetRange: number;
   magnetSpeed: number;
   collected: boolean;
+  private floatTween?: Phaser.Tweens.Tween;
+  private rotateTween?: Phaser.Tweens.Tween;
+  private isMagneting: boolean = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, value: number = 10) {
     // Create shard texture if it doesn't exist
@@ -46,7 +49,7 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
     this.collected = false;
 
     // Add floating animation
-    scene.tweens.add({
+    this.floatTween = scene.tweens.add({
       targets: this,
       y: y - 5,
       duration: 500,
@@ -56,7 +59,7 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
     });
 
     // Add subtle rotation
-    scene.tweens.add({
+    this.rotateTween = scene.tweens.add({
       targets: this,
       angle: 360,
       duration: 3000,
@@ -73,6 +76,17 @@ export class ExperienceShard extends Phaser.Physics.Arcade.Sprite {
     const magnetRange = player.magnetRange || this.magnetRange;
 
     if (distance < magnetRange) {
+      // Stop floating/rotation tweens when magneting - they interfere with physics
+      if (!this.isMagneting) {
+        this.isMagneting = true;
+        if (this.floatTween) {
+          this.floatTween.stop();
+        }
+        if (this.rotateTween) {
+          this.rotateTween.stop();
+        }
+      }
+
       // Move toward player
       const angle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
       const speed = this.magnetSpeed * (1 - distance / magnetRange) + 100;

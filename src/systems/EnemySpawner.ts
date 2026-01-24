@@ -13,16 +13,16 @@ export class EnemySpawner {
   private stopped: boolean = false;
   
   // Distance-based spawning parameters
-  private baseSpawnInterval: number = 2000; // Slow spawn when close to camp
-  private minSpawnInterval: number = 200;   // Fast spawn when far from camp
+  private baseSpawnInterval: number = 3000; // Slow spawn when close to camp
+  private minSpawnInterval: number = 100;   // Fast spawn when far from camp
   private baseMaxEnemies: number = 10;      // Few enemies near camp
-  private maxMaxEnemies: number = 80;       // Many enemies far from camp
-  private maxDifficultyDistance: number = 2000; // Distance at which difficulty is maxed
+  private maxMaxEnemies: number = 200;       // Many enemies far from camp
+  private maxDifficultyDistance: number = 5000; // Distance at which difficulty is maxed
 
   constructor(scene: GameScene, enemyGroup: Phaser.Physics.Arcade.Group) {
     this.scene = scene;
     this.enemyGroup = enemyGroup;
-    this.spawnRadius = 500;
+    this.spawnRadius = 800;
     this.minSpawnRadius = 400;
     this.lastSpawnTime = scene.time.now;
   }
