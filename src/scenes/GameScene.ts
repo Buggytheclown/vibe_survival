@@ -186,9 +186,6 @@ export class GameScene extends Phaser.Scene {
   ): void {
     const player = playerObj as Player;
     const enemy = enemyObj as Enemy;
-    
-    // Flash red effect
-    this.cameras.main.flash(100, 255, 0, 0);
 
     // Player takes damage
     const isDead = player.takeDamage(1);

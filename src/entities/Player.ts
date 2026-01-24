@@ -22,6 +22,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   magnetRange: number;
   cursors: PlayerCursors;
   private animState: PlayerAnimState = 'idle';
+  private isInvincible: boolean = false;
+  private readonly invincibilityDuration: number = 1000; // 1 second of i-frames
 
   /** Call this in scene preload() to create player sprite */
   static preload(scene: Phaser.Scene): void {
@@ -298,13 +300,33 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   takeDamage(amount: number = 1): boolean {
+    // Skip damage if invincible
+    if (this.isInvincible) return false;
+
     this.health -= amount;
     if (this.health < 0) this.health = 0;
 
-    // Flash red on hit
-    this.setTint(0xff0000);
-    this.scene.time.delayedCall(100, () => {
-      if (this.active) this.clearTint();
+    // Start invincibility period
+    this.isInvincible = true;
+    
+    // Flash/blink effect during invincibility
+    const blinkTimer = this.scene.time.addEvent({
+      delay: 100,
+      callback: () => {
+        if (this.active) {
+          this.setAlpha(this.alpha === 1 ? 0.3 : 1);
+        }
+      },
+      repeat: Math.floor(this.invincibilityDuration / 100) - 1
+    });
+
+    // End invincibility after duration
+    this.scene.time.delayedCall(this.invincibilityDuration, () => {
+      if (this.active) {
+        this.isInvincible = false;
+        this.setAlpha(1);
+        blinkTimer.remove();
+      }
     });
 
     return this.health <= 0;
