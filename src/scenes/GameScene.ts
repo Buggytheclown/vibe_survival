@@ -25,6 +25,12 @@ export class GameScene extends Phaser.Scene {
   private expBarBg!: Phaser.GameObjects.Graphics;
   private expBar!: Phaser.GameObjects.Graphics;
   private levelText!: Phaser.GameObjects.Text;
+  
+  // Difficulty UI elements
+  private difficultyBarBg!: Phaser.GameObjects.Graphics;
+  private difficultyBar!: Phaser.GameObjects.Graphics;
+  private difficultyText!: Phaser.GameObjects.Text;
+  private difficultyIcon!: Phaser.GameObjects.Text;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -70,13 +76,6 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
     this.cameras.main.setZoom(1);
 
-    // Difficulty timer - increase every 10 seconds
-    this.time.addEvent({
-      delay: 10000,
-      callback: () => this.enemySpawner.increaseDifficulty(),
-      loop: true
-    });
-
     // Level system
     this.levelSystem = new LevelSystem(this);
     this.levelUpUI = new LevelUpUI(this);
@@ -84,6 +83,9 @@ export class GameScene extends Phaser.Scene {
 
     // Create XP bar UI
     this.createExpBar();
+    
+    // Create difficulty UI
+    this.createDifficultyUI();
   }
 
   private createExpBar(): void {
@@ -132,6 +134,112 @@ export class GameScene extends Phaser.Scene {
     this.expBar.fillRoundedRect(x, y, barWidth * progress, 6, 2);
 
     this.levelText.setText(`Lv.${this.levelSystem.level}`);
+  }
+
+  private createDifficultyUI(): void {
+    const screenWidth = this.cameras.main.width;
+    const barWidth = 150;
+    const barHeight = 12;
+    const x = screenWidth - barWidth - 16;
+    const y = 16;
+
+    // Danger icon
+    this.difficultyIcon = this.add.text(x - 24, y + barHeight / 2, '☠️', {
+      fontSize: '16px'
+    });
+    this.difficultyIcon.setOrigin(0.5, 0.5);
+    this.difficultyIcon.setScrollFactor(0);
+    this.difficultyIcon.setDepth(100);
+
+    // Background
+    this.difficultyBarBg = this.add.graphics();
+    this.difficultyBarBg.fillStyle(0x000000, 0.8);
+    this.difficultyBarBg.fillRoundedRect(x, y, barWidth, barHeight, 4);
+    this.difficultyBarBg.lineStyle(2, 0x666666, 1);
+    this.difficultyBarBg.strokeRoundedRect(x, y, barWidth, barHeight, 4);
+    this.difficultyBarBg.setScrollFactor(0);
+    this.difficultyBarBg.setDepth(100);
+
+    // Difficulty fill bar
+    this.difficultyBar = this.add.graphics();
+    this.difficultyBar.setScrollFactor(0);
+    this.difficultyBar.setDepth(101);
+
+    // Difficulty text
+    this.difficultyText = this.add.text(x + barWidth / 2, y + barHeight + 8, 'SAFE', {
+      fontFamily: 'monospace',
+      fontSize: '10px',
+      color: '#00ff88',
+      stroke: '#000',
+      strokeThickness: 2
+    });
+    this.difficultyText.setOrigin(0.5, 0);
+    this.difficultyText.setScrollFactor(0);
+    this.difficultyText.setDepth(100);
+
+    this.updateDifficultyUI();
+  }
+
+  private updateDifficultyUI(): void {
+    if (!this.enemySpawner || !this.difficultyBar) return;
+
+    const screenWidth = this.cameras.main.width;
+    const barWidth = 146;
+    const x = screenWidth - barWidth - 16 - 2;
+    const y = 18;
+    const difficulty = this.enemySpawner.getDistanceDifficulty();
+
+    // Determine color and label based on difficulty
+    let color: number;
+    let label: string;
+    let borderColor: number;
+
+    if (difficulty === 0) {
+      color = 0x00ff88;
+      borderColor = 0x00ff88;
+      label = 'SAFE ZONE';
+    } else if (difficulty < 0.25) {
+      color = 0x88ff00;
+      borderColor = 0x88ff00;
+      label = 'LOW DANGER';
+    } else if (difficulty < 0.5) {
+      color = 0xffcc00;
+      borderColor = 0xffcc00;
+      label = 'MODERATE';
+    } else if (difficulty < 0.75) {
+      color = 0xff8800;
+      borderColor = 0xff8800;
+      label = 'HIGH DANGER';
+    } else {
+      color = 0xff4444;
+      borderColor = 0xff4444;
+      label = 'EXTREME';
+    }
+
+    // Update bar fill
+    this.difficultyBar.clear();
+    if (difficulty > 0) {
+      this.difficultyBar.fillStyle(color, 1);
+      this.difficultyBar.fillRoundedRect(x, y, barWidth * difficulty, 8, 2);
+    }
+
+    // Update border color
+    this.difficultyBarBg.clear();
+    this.difficultyBarBg.fillStyle(0x000000, 0.8);
+    this.difficultyBarBg.fillRoundedRect(screenWidth - 150 - 16, 16, 150, 12, 4);
+    this.difficultyBarBg.lineStyle(2, borderColor, 1);
+    this.difficultyBarBg.strokeRoundedRect(screenWidth - 150 - 16, 16, 150, 12, 4);
+
+    // Update text
+    this.difficultyText.setText(label);
+    this.difficultyText.setColor('#' + color.toString(16).padStart(6, '0'));
+
+    // Pulse effect for extreme danger
+    if (difficulty >= 0.75) {
+      this.difficultyIcon.setScale(1 + Math.sin(this.time.now / 200) * 0.15);
+    } else {
+      this.difficultyIcon.setScale(1);
+    }
   }
 
   private showLevelUpScreen(): void {
@@ -374,6 +482,12 @@ export class GameScene extends Phaser.Scene {
     // Update player
     if (this.player) {
       this.player.update();
+    }
+
+    // Update enemy spawn rate based on distance from camp
+    if (this.enemySpawner) {
+      this.enemySpawner.updateSpawnRate();
+      this.updateDifficultyUI();
     }
 
     // Update all enemies (pass camp so they avoid it)
