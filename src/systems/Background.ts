@@ -23,9 +23,10 @@ export class Background {
     this.tileSprite.setOrigin(0.5);
     this.tileSprite.setDepth(-10);
     
-    // Create endless road (tiles horizontally)
-    this.road = scene.add.tileSprite(0, 0, 8000, 100, 'roadTile');
-    this.road.setOrigin(0.5, 0.5);
+    // Create endless road going RIGHT from camp (left edge fixed at x=130)
+    // Use left origin so left edge stays at x=130
+    this.road = scene.add.tileSprite(130, 0, 10000, 100, 'roadTile');
+    this.road.setOrigin(0, 0.5);
     this.road.setDepth(-8);
     
     // Create decorations
@@ -290,8 +291,12 @@ export class Background {
     this.tileSprite.tilePositionX = playerX;
     this.tileSprite.tilePositionY = playerY;
     
-    // Make road tile infinitely (follows player X, stays at Y=0)
-    this.road.setPosition(playerX, 0);
-    this.road.tilePositionX = playerX;
+    // Road starts at x=130, extends infinitely to the right
+    // Dynamically extend road width based on player position
+    const roadStart = 130;
+    const screenWidth = 1200;
+    const roadWidth = Math.max(10000, playerX - roadStart + screenWidth + 2000);
+    this.road.width = roadWidth;
+    this.road.tilePositionX = 0; // Keep tile pattern consistent
   }
 }
