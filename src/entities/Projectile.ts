@@ -136,6 +136,8 @@ export class Weapon {
   projectileGroup: Phaser.Physics.Arcade.Group;
   enemyGroup: Phaser.Physics.Arcade.Group;
   fireRate: number;
+  baseFireRate: number;
+  aspdBonus: number;
   range: number;
   damage: number;
   projectileCount: number;
@@ -152,7 +154,9 @@ export class Weapon {
     this.player = player;
     this.projectileGroup = projectileGroup;
     this.enemyGroup = enemyGroup;
-    this.fireRate = 1000;
+    this.baseFireRate = 1000;
+    this.fireRate = this.baseFireRate;
+    this.aspdBonus = 0;
     this.range = 300;
     this.damage = 1;
     this.projectileCount = 1;
@@ -176,6 +180,12 @@ export class Weapon {
       callbackScope: this,
       loop: true
     });
+  }
+
+  addAspdBonus(bonus: number): void {
+    this.aspdBonus += bonus;
+    const newRate = this.baseFireRate / (1 + this.aspdBonus);
+    this.setFireRate(newRate);
   }
 
   fire(): void {

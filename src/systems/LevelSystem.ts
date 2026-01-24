@@ -45,28 +45,28 @@ export class LevelSystem {
       //     player.updateHealthBar();
       //   }
       // },
-      {
-        id: 'speed_up',
-        name: '+15% Move Speed',
-        icon: '👟',
-        apply: (player: Player, _weapon: Weapon) => {
-          player.speed *= 1.15;
-        }
-      },
-      {
-        id: 'damage_up',
-        name: '+1 Damage',
-        icon: '⚔️',
-        apply: (_player: Player, weapon: Weapon) => {
-          weapon.damage += 1;
-        }
-      },
+      // {
+      //   id: 'speed_up',
+      //   name: '+15% Move Speed',
+      //   icon: '👟',
+      //   apply: (player: Player, _weapon: Weapon) => {
+      //     player.speed *= 1.15;
+      //   }
+      // },
+      // {
+      //   id: 'damage_up',
+      //   name: '+1 Damage',
+      //   icon: '⚔️',
+      //   apply: (_player: Player, weapon: Weapon) => {
+      //     weapon.damage += 1;
+      //   }
+      // },
       {
         id: 'fire_rate',
         name: '+20% Fire Rate',
         icon: '🔥',
         apply: (_player: Player, weapon: Weapon) => {
-          weapon.setFireRate(weapon.fireRate * 0.8);
+          weapon.addAspdBonus(0.2);
         }
       },
       {
