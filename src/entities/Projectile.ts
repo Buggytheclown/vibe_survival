@@ -4,10 +4,14 @@ import { Enemy } from './Enemy';
 
 export class Projectile extends Phaser.Physics.Arcade.Sprite {
   speed: number;
+  baseSpeed: number;
   damage: number;
   lifespan: number;
   bounceCount: number;
   hitEnemies: Set<Enemy>;
+  
+  static readonly BOUNCE_RANGE = 250; // Max distance to bounce to next enemy
+  static readonly BOUNCE_SPEED_MULTIPLIER = 1.15; // Speed boost per bounce
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     // Create projectile texture if it doesn't exist
@@ -15,7 +19,6 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
       const graphics = scene.add.graphics();
       graphics.fillStyle(0xffd700, 1);
       graphics.fillCircle(6, 6, 6);
-      // Add glow effect
       graphics.fillStyle(0xffff00, 0.3);
       graphics.fillCircle(6, 6, 8);
       graphics.generateTexture('projectile', 16, 16);
@@ -27,7 +30,8 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
-    this.speed = 400;
+    this.baseSpeed = 400;
+    this.speed = this.baseSpeed;
     this.damage = 1;
     this.lifespan = 2000;
     this.bounceCount = 0;
@@ -80,7 +84,8 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     x: number,
     y: number,
     enemies: Phaser.Physics.Arcade.Group,
-    exclude: Set<Enemy>
+    exclude: Set<Enemy>,
+    maxRange: number = Infinity
   ): Enemy | null {
     let nearest: Enemy | null = null;
     let nearestDistance = Infinity;
@@ -89,7 +94,7 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
       const enemy = gameObject as Enemy;
       if (!enemy.active || exclude.has(enemy)) return;
       const distance = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
-      if (distance < nearestDistance) {
+      if (distance < nearestDistance && distance <= maxRange) {
         nearestDistance = distance;
         nearest = enemy;
       }
@@ -102,7 +107,21 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     this.hitEnemies.add(enemy);
     this.bounceCount--;
     
-    const angle = Phaser.Math.Angle.Between(this.x, this.y, enemy.x, enemy.y);
+    // Increase speed with each bounce
+    this.speed *= Projectile.BOUNCE_SPEED_MULTIPLIER;
+    
+    // Calculate angle to enemy with slight prediction
+    const enemyVelX = (enemy.body as Phaser.Physics.Arcade.Body)?.velocity?.x || 0;
+    const enemyVelY = (enemy.body as Phaser.Physics.Arcade.Body)?.velocity?.y || 0;
+    const distToEnemy = Phaser.Math.Distance.Between(this.x, this.y, enemy.x, enemy.y);
+    const timeToReach = distToEnemy / this.speed;
+    
+    // Predict where enemy will be
+    const predictedX = enemy.x + enemyVelX * timeToReach * 0.5;
+    const predictedY = enemy.y + enemyVelY * timeToReach * 0.5;
+    
+    const angle = Phaser.Math.Angle.Between(this.x, this.y, predictedX, predictedY);
+    
     this.setVelocity(
       Math.cos(angle) * this.speed,
       Math.sin(angle) * this.speed

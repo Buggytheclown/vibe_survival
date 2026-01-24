@@ -143,11 +143,13 @@ export class GameScene extends Phaser.Scene {
 
     // Check if projectile can bounce
     if (projectile.bounceCount > 0) {
+      // Find next enemy within bounce range
       const nextEnemy = Projectile.findNearestEnemyFrom(
         projectile.x,
         projectile.y,
         this.enemies,
-        projectile.hitEnemies
+        projectile.hitEnemies,
+        Projectile.BOUNCE_RANGE
       );
       
       if (nextEnemy) {
