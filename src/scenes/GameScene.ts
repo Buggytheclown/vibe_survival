@@ -31,6 +31,10 @@ export class GameScene extends Phaser.Scene {
     super({ key: 'GameScene' });
   }
 
+  preload(): void {
+    Enemy.preload(this);
+  }
+
   create(): void {
     // Create infinite grid background
     this.background = new Background(this);
