@@ -32,12 +32,26 @@ export class EnemySpawner {
     const player = this.scene.player;
     if (!player || this.enemyGroup.getLength() >= this.maxEnemies) return;
 
+    // Don't spawn enemies if player is in the camp (safe zone)
+    if (this.scene.camp && this.scene.camp.isPlayerInCamp(player.x, player.y)) {
+      return;
+    }
+
     // Random angle around player
     const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
     const distance = Phaser.Math.FloatBetween(this.minSpawnRadius, this.spawnRadius);
 
-    const x = player.x + Math.cos(angle) * distance;
-    const y = player.y + Math.sin(angle) * distance;
+    let x = player.x + Math.cos(angle) * distance;
+    let y = player.y + Math.sin(angle) * distance;
+
+    // Make sure we don't spawn inside the camp
+    if (this.scene.camp && this.scene.camp.isPositionInCamp(x, y, 50)) {
+      // Move spawn point away from camp
+      const campCenter = this.scene.camp.getCampCenter();
+      const awayAngle = Phaser.Math.Angle.Between(campCenter.x, campCenter.y, x, y);
+      x = campCenter.x + Math.cos(awayAngle) * (this.spawnRadius + 100);
+      y = campCenter.y + Math.sin(awayAngle) * (this.spawnRadius + 100);
+    }
 
     const enemy = new Enemy(this.scene, x, y);
     this.enemyGroup.add(enemy);

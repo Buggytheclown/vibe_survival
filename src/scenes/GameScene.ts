@@ -6,6 +6,7 @@ import { Projectile, Weapon } from '../entities/Projectile';
 import { ExperienceShard } from '../entities/ExperienceShard';
 import { LevelSystem } from '../systems/LevelSystem';
 import { LevelUpUI } from '../ui/LevelUpUI';
+import { Camp } from '../entities/Camp';
 
 export class GameScene extends Phaser.Scene {
   player!: Player;
@@ -17,6 +18,7 @@ export class GameScene extends Phaser.Scene {
   levelSystem!: LevelSystem;
   levelUpUI!: LevelUpUI;
   isPaused: boolean = false;
+  camp!: Camp;
 
   private background!: Phaser.GameObjects.TileSprite;
   private decorations!: Phaser.GameObjects.Group;
@@ -32,8 +34,12 @@ export class GameScene extends Phaser.Scene {
     // Create infinite grid background
     this.createBackground();
 
-    // Create player at center of world
-    this.player = new Player(this, 0, 0);
+    // Create the base camp at origin
+    this.camp = new Camp(this, 0, 0);
+
+    // Create player inside the camp
+    const campCenter = this.camp.getCampCenter();
+    this.player = new Player(this, campCenter.x, campCenter.y);
 
     // Create enemy group
     this.enemies = this.physics.add.group({
@@ -370,11 +376,11 @@ export class GameScene extends Phaser.Scene {
       this.player.update();
     }
 
-    // Update all enemies
+    // Update all enemies (pass camp so they avoid it)
     this.enemies.getChildren().forEach((gameObject) => {
       const enemy = gameObject as Enemy;
       if (enemy.active) {
-        enemy.update(this.player);
+        enemy.update(this.player, this.camp);
       }
     });
 

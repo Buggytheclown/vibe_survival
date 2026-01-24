@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { Player } from './Player';
+import { Camp } from './Camp';
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   speed: number;
@@ -63,15 +64,63 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.hpBar.fillRect(-barWidth / 2, barY, barWidth * healthPercent, barHeight);
   }
 
-  update(player: Player): void {
+  update(player: Player, camp?: Camp): void {
     if (!player || !this.active) return;
 
-    // Move toward player
+    // Calculate direction toward player
     const angle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
-    this.setVelocity(
-      Math.cos(angle) * this.speed,
-      Math.sin(angle) * this.speed
-    );
+    let targetVelX = Math.cos(angle) * this.speed;
+    let targetVelY = Math.sin(angle) * this.speed;
+
+    // If there's a camp, check if moving toward it
+    if (camp) {
+      const nextX = this.x + targetVelX * 0.1;
+      const nextY = this.y + targetVelY * 0.1;
+      
+      // If next position would be inside camp, stop or redirect
+      if (camp.isPositionInCamp(nextX, nextY, 10)) {
+        // Stop at camp boundary - enemies cannot enter
+        const campCenter = camp.getCampCenter();
+        const campBounds = camp.bounds;
+        
+        // Move along the camp wall instead
+        const dx = player.x - this.x;
+        const dy = player.y - this.y;
+        
+        // Determine which side of camp to navigate around
+        if (Math.abs(dx) > Math.abs(dy)) {
+          // Try to move vertically around
+          targetVelX = 0;
+          targetVelY = dy > 0 ? this.speed : -this.speed;
+          
+          // Check if vertical movement would enter camp
+          const vertNextY = this.y + targetVelY * 0.1;
+          if (camp.isPositionInCamp(this.x, vertNextY, 10)) {
+            targetVelY = -targetVelY; // Reverse direction
+          }
+        } else {
+          // Try to move horizontally around
+          targetVelY = 0;
+          targetVelX = dx > 0 ? this.speed : -this.speed;
+          
+          // Check if horizontal movement would enter camp
+          const horizNextX = this.x + targetVelX * 0.1;
+          if (camp.isPositionInCamp(horizNextX, this.y, 10)) {
+            targetVelX = -targetVelX; // Reverse direction
+          }
+        }
+        
+        // If still stuck, stop
+        const finalNextX = this.x + targetVelX * 0.1;
+        const finalNextY = this.y + targetVelY * 0.1;
+        if (camp.isPositionInCamp(finalNextX, finalNextY, 10)) {
+          targetVelX = 0;
+          targetVelY = 0;
+        }
+      }
+    }
+
+    this.setVelocity(targetVelX, targetVelY);
 
     // Update HP bar position
     if (this.hpBarBg && this.hpBar) {
