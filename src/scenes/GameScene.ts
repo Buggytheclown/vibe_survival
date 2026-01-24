@@ -8,9 +8,8 @@ import { LevelSystem } from '../systems/LevelSystem';
 import { LevelUpUI } from '../ui/LevelUpUI';
 import { Camp } from '../entities/Camp';
 import { Background } from '../systems/Background';
-import { ExpBarUI } from '../ui/ExpBarUI';
-import { DifficultyUI } from '../ui/DifficultyUI';
-import { EnemyCountUI } from '../ui/EnemyCountUI';
+import { PlayerStatsUI } from '../ui/PlayerStatsUI';
+import { GameInfoUI } from '../ui/GameInfoUI';
 
 export class GameScene extends Phaser.Scene {
   player!: Player;
@@ -25,9 +24,8 @@ export class GameScene extends Phaser.Scene {
   camp!: Camp;
 
   private background!: Background;
-  private expBarUI!: ExpBarUI;
-  private difficultyUI!: DifficultyUI;
-  private enemyCountUI!: EnemyCountUI;
+  private playerStatsUI!: PlayerStatsUI;
+  private gameInfoUI!: GameInfoUI;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -79,16 +77,15 @@ export class GameScene extends Phaser.Scene {
     this.isPaused = false;
 
     // Create UI elements
-    this.expBarUI = new ExpBarUI(this, this.levelSystem);
-    this.difficultyUI = new DifficultyUI(this);
-    this.enemyCountUI = new EnemyCountUI(this);
+    this.playerStatsUI = new PlayerStatsUI(this, this.player, this.levelSystem);
+    this.gameInfoUI = new GameInfoUI(this);
   }
 
   private showLevelUpScreen(): void {
     const upgrades = this.levelSystem.getRandomUpgrades(3);
     this.levelUpUI.show(upgrades, (selectedUpgrade) => {
       selectedUpgrade.apply(this.player, this.weapon);
-      this.expBarUI.update();
+      this.playerStatsUI.update();
     });
   }
 
@@ -136,7 +133,7 @@ export class GameScene extends Phaser.Scene {
     
     if (killed) {
       this.spawnExpShard(enemy.x, enemy.y);
-      this.enemyCountUI.addKill();
+      this.gameInfoUI.addKill();
     }
 
     // Check if projectile can bounce
@@ -170,7 +167,7 @@ export class GameScene extends Phaser.Scene {
     const value = shard.collect();
     if (value > 0) {
       const leveledUp = this.levelSystem.addExperience(value);
-      this.expBarUI.update();
+      this.playerStatsUI.update();
 
       if (leveledUp) {
         this.showLevelUpScreen();
@@ -243,11 +240,18 @@ export class GameScene extends Phaser.Scene {
       this.player.update();
     }
 
-    // Update enemy spawner and difficulty UI
+    // Update enemy spawner and UI
     if (this.enemySpawner) {
       this.enemySpawner.update();
-      this.difficultyUI.update(this.enemySpawner.getDistanceDifficulty());
-      this.enemyCountUI.update(this.enemies.countActive(true));
+      this.gameInfoUI.update(
+        this.enemySpawner.getDistanceDifficulty(),
+        this.enemies.countActive(true)
+      );
+    }
+
+    // Update player stats UI
+    if (this.playerStatsUI) {
+      this.playerStatsUI.update();
     }
 
     // Update all enemies (pass camp so they avoid it)
