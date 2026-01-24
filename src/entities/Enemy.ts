@@ -247,26 +247,26 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (Enemy.animationsCreated) return;
     Enemy.animationsCreated = true;
 
-    // Row 0: Idle animation (frames 0-7)
+    // Row 0: Idle/bounce animation (frames 0-7) - used for both idle and move
     scene.anims.create({
       key: 'slime-idle',
       frames: scene.anims.generateFrameNumbers('slime', { start: 0, end: 7 }),
-      frameRate: 8,
+      frameRate: 6,
       repeat: -1
     });
 
-    // Row 1: Move animation (frames 8-15)
+    // Move uses same bounce animation but faster
     scene.anims.create({
       key: 'slime-move',
-      frames: scene.anims.generateFrameNumbers('slime', { start: 8, end: 15 }),
+      frames: scene.anims.generateFrameNumbers('slime', { start: 0, end: 7 }),
       frameRate: 10,
       repeat: -1
     });
 
-    // Row 2: Attack/Hurt animation (frames 16-19)
+    // Row 2: Hurt animation (frames 16-23)
     scene.anims.create({
       key: 'slime-hurt',
-      frames: scene.anims.generateFrameNumbers('slime', { start: 16, end: 19 }),
+      frames: scene.anims.generateFrameNumbers('slime', { start: 16, end: 20 }),
       frameRate: 12,
       repeat: 0
     });
