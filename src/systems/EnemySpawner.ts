@@ -7,7 +7,10 @@ export class EnemySpawner {
   enemyGroup: Phaser.Physics.Arcade.Group;
   spawnRadius: number;
   minSpawnRadius: number;
-  spawnTimer: Phaser.Time.TimerEvent;
+  
+  // Manual timing (no TimerEvent needed)
+  private lastSpawnTime: number = 0;
+  private stopped: boolean = false;
   
   // Distance-based spawning parameters
   private baseSpawnInterval: number = 2000; // Slow spawn when close to camp
@@ -21,14 +24,7 @@ export class EnemySpawner {
     this.enemyGroup = enemyGroup;
     this.spawnRadius = 500;
     this.minSpawnRadius = 400;
-
-    // Start spawning with base interval
-    this.spawnTimer = scene.time.addEvent({
-      delay: this.baseSpawnInterval,
-      callback: this.spawnEnemy,
-      callbackScope: this,
-      loop: true
-    });
+    this.lastSpawnTime = scene.time.now;
   }
 
   // Calculate difficulty based on player distance from camp (0 to 1)
@@ -62,27 +58,29 @@ export class EnemySpawner {
     return Math.floor(this.baseMaxEnemies + (this.maxMaxEnemies - this.baseMaxEnemies) * difficulty);
   }
 
-  // Update spawn rate based on player distance (call this in game update)
-  updateSpawnRate(): void {
-    const newInterval = this.getCurrentSpawnInterval();
+  // Update spawn timing and spawn enemies when interval elapsed (call this in game update)
+  update(): void {
+    if (this.stopped) return;
     
-    // Only update if interval changed significantly (avoid constant timer recreation)
-    if (Math.abs(this.spawnTimer.delay - newInterval) > 50) {
-      this.spawnTimer.remove();
-      this.spawnTimer = this.scene.time.addEvent({
-        delay: newInterval,
-        callback: this.spawnEnemy,
-        callbackScope: this,
-        loop: true
-      });
+    const now = this.scene.time.now;
+    const interval = this.getCurrentSpawnInterval();
+    
+    if (now - this.lastSpawnTime >= interval) {
+      this.spawnEnemy();
+      this.lastSpawnTime = now;
     }
   }
 
-  spawnEnemy(): void {
+  stop(): void {
+    this.stopped = true;
+  }
+
+  private spawnEnemy(): void {
     const player = this.scene.player;
     const maxEnemies = this.getCurrentMaxEnemies();
     
-    if (!player || this.enemyGroup.getLength() >= maxEnemies) return;
+    // Use countActive to only count living enemies, not destroyed ones
+    if (!player || this.enemyGroup.countActive(true) >= maxEnemies) return;
 
     // Don't spawn enemies if player is in the camp (safe zone)
     if (this.scene.camp && this.scene.camp.isPlayerInCamp(player.x, player.y)) {
@@ -90,7 +88,7 @@ export class EnemySpawner {
     }
 
     // Random angle around player
-    const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+    let angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
     const distance = Phaser.Math.FloatBetween(this.minSpawnRadius, this.spawnRadius);
 
     let x = player.x + Math.cos(angle) * distance;
@@ -98,11 +96,29 @@ export class EnemySpawner {
 
     // Make sure we don't spawn inside the camp
     if (this.scene.camp && this.scene.camp.isPositionInCamp(x, y, 50)) {
-      // Move spawn point away from camp
-      const campCenter = this.scene.camp.getCampCenter();
-      const awayAngle = Phaser.Math.Angle.Between(campCenter.x, campCenter.y, x, y);
-      x = campCenter.x + Math.cos(awayAngle) * (this.spawnRadius + 100);
-      y = campCenter.y + Math.sin(awayAngle) * (this.spawnRadius + 100);
+      // Try to find a valid spawn position around the player (not in camp)
+      const maxAttempts = 8;
+      let foundValidPosition = false;
+      
+      for (let i = 0; i < maxAttempts; i++) {
+        // Try different angles around the player
+        angle = (angle + (Math.PI * 2 / maxAttempts)) % (Math.PI * 2);
+        x = player.x + Math.cos(angle) * distance;
+        y = player.y + Math.sin(angle) * distance;
+        
+        if (!this.scene.camp.isPositionInCamp(x, y, 50)) {
+          foundValidPosition = true;
+          break;
+        }
+      }
+      
+      // If all positions around player are in camp, spawn behind player (away from camp)
+      if (!foundValidPosition) {
+        const campCenter = this.scene.camp.getCampCenter();
+        const awayFromCampAngle = Phaser.Math.Angle.Between(campCenter.x, campCenter.y, player.x, player.y);
+        x = player.x + Math.cos(awayFromCampAngle) * this.spawnRadius;
+        y = player.y + Math.sin(awayFromCampAngle) * this.spawnRadius;
+      }
     }
 
     const enemy = new Enemy(this.scene, x, y);

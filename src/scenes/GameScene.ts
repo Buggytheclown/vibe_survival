@@ -196,9 +196,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleGameOver(): void {
-    // Stop all timers
+    // Stop spawning and weapon
+    this.enemySpawner.stop();
     this.weapon.fireTimer.remove();
-    this.enemySpawner.spawnTimer.remove();
 
     // Show game over text
     const gameOverText = this.add.text(400, 300, 'GAME OVER', {
@@ -239,9 +239,9 @@ export class GameScene extends Phaser.Scene {
       this.player.update();
     }
 
-    // Update enemy spawn rate and difficulty UI
+    // Update enemy spawner and difficulty UI
     if (this.enemySpawner) {
-      this.enemySpawner.updateSpawnRate();
+      this.enemySpawner.update();
       this.difficultyUI.update(this.enemySpawner.getDistanceDifficulty());
     }
 
