@@ -17,11 +17,22 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     // Create projectile texture if it doesn't exist
     if (!scene.textures.exists('projectile')) {
       const graphics = scene.add.graphics();
-      graphics.fillStyle(0xffd700, 1);
-      graphics.fillCircle(6, 6, 6);
-      graphics.fillStyle(0xffff00, 0.3);
-      graphics.fillCircle(6, 6, 8);
-      graphics.generateTexture('projectile', 16, 16);
+
+      // Arrow shaft (brown wood)
+      graphics.fillStyle(0x8B4513, 1);
+      graphics.fillRect(2, 3, 12, 2);
+
+      // Arrow tip (silver/gray metal)
+      graphics.fillStyle(0xC0C0C0, 1);
+      graphics.fillTriangle(14, 4, 20, 4, 14, 0);
+      graphics.fillTriangle(14, 4, 20, 4, 14, 8);
+
+      // Fletching (red feathers)
+      graphics.fillStyle(0xe94560, 1);
+      graphics.fillTriangle(0, 0, 4, 4, 0, 4);
+      graphics.fillTriangle(0, 8, 4, 4, 0, 4);
+
+      graphics.generateTexture('projectile', 20, 8);
       graphics.destroy();
     }
 
