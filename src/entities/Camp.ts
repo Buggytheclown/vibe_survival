@@ -160,26 +160,6 @@ export class Camp {
     this.campfire.fillStyle(0xffcc00, 1);
     this.campfire.fillTriangle(centerX, centerY - 15, centerX - 6, centerY + 2, centerX + 6, centerY + 2);
 
-    // Animate fire glow
-    this.scene.tweens.add({
-      targets: this.fireGlow,
-      alpha: { from: 0.2, to: 0.4 },
-      duration: 500,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
-
-    // Update glow position
-    this.updateFireGlow(centerX, centerY);
-  }
-
-  private updateFireGlow(x: number, y: number): void {
-    this.fireGlow.clear();
-    this.fireGlow.fillStyle(0xff8800, 1);
-    this.fireGlow.fillCircle(x, y, 35);
-    this.fireGlow.fillStyle(0xffcc00, 0.5);
-    this.fireGlow.fillCircle(x, y, 20);
   }
 
   isPlayerInCamp(playerX: number, playerY: number): boolean {

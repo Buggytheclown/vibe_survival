@@ -27,6 +27,7 @@ export class GameScene extends Phaser.Scene {
   private gameInfoUI!: GameInfoUI;
   // @ts-ignore - GemUI is used for side effects (rendering)
   private gemUI!: GemUI;
+  private fpsText!: Phaser.GameObjects.Text;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -76,8 +77,8 @@ export class GameScene extends Phaser.Scene {
     // Setup collisions
     this.setupCollisions();
 
-    // Setup camera to follow player
-    this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+    // Setup camera to follow player (higher lerp = more responsive, 1 = instant)
+    this.cameras.main.startFollow(this.player, true, 0.5, 0.5);
     this.cameras.main.setZoom(1);
 
     this.isPaused = false;
@@ -86,6 +87,17 @@ export class GameScene extends Phaser.Scene {
     this.playerStatsUI = new PlayerStatsUI(this, this.player, this.gemSystem);
     this.gameInfoUI = new GameInfoUI(this);
     this.gemUI = new GemUI(this, this.gemSystem);
+
+    // FPS counter
+    this.fpsText = this.add.text(10, 580, 'FPS: 0', {
+      fontFamily: 'monospace',
+      fontSize: '14px',
+      color: '#00ff00',
+      stroke: '#000',
+      strokeThickness: 2
+    });
+    this.fpsText.setScrollFactor(0);
+    this.fpsText.setDepth(999);
   }
 
   private setupCollisions(): void {
@@ -276,6 +288,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(): void {
+    // Update FPS counter
+    if (this.fpsText) {
+      this.fpsText.setText(`FPS: ${Math.round(this.game.loop.actualFps)}`);
+    }
+
     // Update player
     if (this.player) {
       this.player.update();

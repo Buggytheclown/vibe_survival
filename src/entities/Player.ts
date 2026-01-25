@@ -51,10 +51,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       repeat: -1
     });
 
-    // Walk animation - use all 8 frames
+    // Walk animation - use frames 0-6 (7 frames total, frameTotal=8 includes __BASE)
     scene.anims.create({
       key: 'player-walk',
-      frames: scene.anims.generateFrameNumbers('player-sprite', { start: 0, end: 7 }),
+      frames: scene.anims.generateFrameNumbers('player-sprite', { start: 0, end: 6 }),
       frameRate: 10,
       repeat: -1
     });
