@@ -10,7 +10,7 @@ interface PlayerCursors {
 type PlayerAnimState = 'idle' | 'walk';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
-  private static readonly SPRITE_SCALE = 0.75;
+  private static readonly SPRITE_SCALE = 0.5;
   private static readonly FRAME_WIDTH = 39;
   private static readonly FRAME_HEIGHT = 75;
   private static textureLoaded: boolean = false;

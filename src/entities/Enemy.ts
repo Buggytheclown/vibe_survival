@@ -373,30 +373,44 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     // Find max source range among stacks
     const maxRange = Math.max(...this.poisonStacks.map(s => s.sourceRange));
 
-    // Find nearest enemy within range (excluding self)
+    // Find nearest enemy within range, preferring those without poison
     const enemies = this.enemyGroup.getChildren() as Enemy[];
-    let nearestEnemy: Enemy | null = null;
-    let nearestDistance = Infinity;
+    let nearestUnpoisoned: Enemy | null = null;
+    let nearestUnpoisonedDistance = Infinity;
+    let nearestAny: Enemy | null = null;
+    let nearestAnyDistance = Infinity;
 
     for (const enemy of enemies) {
       if (!enemy.active || enemy === this || enemy.getIsDying()) continue;
 
       const distance = Phaser.Math.Distance.Between(this.x, this.y, enemy.x, enemy.y);
-      if (distance < nearestDistance && distance <= maxRange) {
-        nearestDistance = distance;
-        nearestEnemy = enemy;
+      if (distance > maxRange) continue;
+
+      // Track nearest enemy without poison
+      if (enemy.getPoisonStackCount() === 0 && distance < nearestUnpoisonedDistance) {
+        nearestUnpoisonedDistance = distance;
+        nearestUnpoisoned = enemy;
+      }
+
+      // Also track nearest enemy regardless of poison
+      if (distance < nearestAnyDistance) {
+        nearestAnyDistance = distance;
+        nearestAny = enemy;
       }
     }
 
+    // Prefer unpoisoned enemy, fallback to any enemy
+    const targetEnemy = nearestUnpoisoned || nearestAny;
+
     // Transfer stacks if enemy found
-    if (nearestEnemy) {
+    if (targetEnemy) {
       for (const stack of this.poisonStacks) {
         // Transfer remaining duration with same DPS
         const remainingDuration = stack.duration - stack.elapsed;
 
         if (remainingDuration > 0) {
           // Same DPS, just remaining time
-          nearestEnemy.applyPoison(stack.damagePerSecond, remainingDuration, stack.sourceRange);
+          targetEnemy.applyPoison(stack.damagePerSecond, remainingDuration, stack.sourceRange);
         }
       }
     }
