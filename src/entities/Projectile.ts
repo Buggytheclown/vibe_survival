@@ -203,7 +203,7 @@ export class Weapon {
 
     // Handle AOE attack
     if (attackGem instanceof AoeAttackGem) {
-      this.fireBlast(attackGem, stats.damage);
+      this.fireBlast(stats.damage, stats.radius, stats.range);
       return;
     }
 
@@ -257,20 +257,29 @@ export class Weapon {
     }
   }
 
-  private fireBlast(aoeGem: AoeAttackGem, damage: number): void {
-    const radius = aoeGem.getRadius();
-    const playerX = this.player.x;
-    const playerY = this.player.y;
+  private fireBlast(damage: number, radius: number, range: number): void {
+    // Find nearest enemy within range
+    const nearestEnemy = Projectile.findNearestEnemy(this.player, this.enemyGroup);
+    if (!nearestEnemy) return;
+
+    const distance = Phaser.Math.Distance.Between(
+      this.player.x, this.player.y, nearestEnemy.x, nearestEnemy.y
+    );
+    if (distance > range) return;
+
+    // Center blast on the nearest enemy
+    const blastX = nearestEnemy.x;
+    const blastY = nearestEnemy.y;
 
     // Create visual blast effect
-    this.createBlastEffect(playerX, playerY, radius);
+    this.createBlastEffect(blastX, blastY, radius);
 
-    // Find and damage all enemies within radius
+    // Find and damage all enemies within radius of the blast
     this.enemyGroup.getChildren().forEach((obj) => {
       const enemy = obj as Enemy;
       if (!enemy.active) return;
 
-      const dist = Phaser.Math.Distance.Between(playerX, playerY, enemy.x, enemy.y);
+      const dist = Phaser.Math.Distance.Between(blastX, blastY, enemy.x, enemy.y);
 
       if (dist <= radius) {
         const killed = enemy.takeDamage(damage);

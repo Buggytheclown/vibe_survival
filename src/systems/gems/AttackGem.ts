@@ -155,8 +155,8 @@ export class BlastAttackGem extends AoeAttackGem {
     super('blast', 'Blast', '💥', {
       damage: 1,
       fireRate: 2000,
-      range: 1000,
-      radius: 100
+      range: 200,
+      radius: 50
     });
   }
 

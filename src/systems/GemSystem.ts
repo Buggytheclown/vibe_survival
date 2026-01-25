@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { BaseGem } from './gems/Gem';
-import { AttackGem, ArrowAttackGem, BlastAttackGem, ProjectileAttackGem } from './gems/AttackGem';
-import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem } from './gems/SupportGem';
+import { AttackGem, ArrowAttackGem, BlastAttackGem, ProjectileAttackGem, AoeAttackGem } from './gems/AttackGem';
+import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem } from './gems/SupportGem';
 
 export interface ComputedGemStats {
   damage: number;
   fireRate: number;
   range: number;
+  radius: number;
   projectileSpeed: number;
   projectileCount: number;
   bounceCount: number;
@@ -68,7 +69,8 @@ export class GemSystem {
       new ChainGem(),
       new ForkGem(),
       new PierceGem(),
-      new AspdUpGem()
+      new AspdUpGem(),
+      new IncreasedAreaGem()
     ];
 
     // Create textures for all attack gems
@@ -144,6 +146,7 @@ export class GemSystem {
         damage: 1,
         fireRate: 1000,
         range: 300,
+        radius: 0,
         projectileSpeed: 400,
         projectileCount: 1,
         bounceCount: 0,
@@ -156,6 +159,9 @@ export class GemSystem {
     let damage = attackGem.getDamage();
     let fireRate = attackGem.getFireRate();
     let range = attackGem.getRange();
+    let radius = attackGem instanceof AoeAttackGem 
+      ? attackGem.getRadius() 
+      : 0;
     const projectileSpeed = attackGem instanceof ProjectileAttackGem 
       ? attackGem.getProjectileSpeed() 
       : 0;
@@ -192,6 +198,9 @@ export class GemSystem {
       if (bonus.rangeMultiplier) {
         range = Math.floor(range * bonus.rangeMultiplier);
       }
+      if (bonus.radiusMultiplier) {
+        radius = Math.floor(radius * bonus.radiusMultiplier);
+      }
     });
 
     // Apply attack speed bonus
@@ -203,6 +212,7 @@ export class GemSystem {
       damage,
       fireRate,
       range,
+      radius,
       projectileSpeed,
       projectileCount,
       bounceCount,

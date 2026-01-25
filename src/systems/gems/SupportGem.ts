@@ -8,6 +8,7 @@ export interface SupportGemBonus {
   aspdBonus?: number;
   damageMultiplier?: number;
   rangeMultiplier?: number;
+  radiusMultiplier?: number;
 }
 
 export abstract class SupportGem extends BaseGem {
@@ -133,7 +134,7 @@ export class PierceGem extends SupportGem {
 /** Attack Speed Up - increases fire rate */
 export class AspdUpGem extends SupportGem {
   constructor() {
-    super('aspd_up', 'Attack Speed', '🔥', ['projectile']);
+    super('aspd_up', 'Attack Speed', '🔥', ['projectile', 'aoe']);
   }
 
   getDescription(): string {
@@ -142,9 +143,28 @@ export class AspdUpGem extends SupportGem {
   }
 
   getBonus(): SupportGemBonus {
-    // +20% attack speed per level
     return {
-      aspdBonus: this.level * 0.2
+      aspdBonus: 0.2 + this.level * 0.01
+    };
+  }
+}
+
+/** Increased Area of Effect - increases radius of AOE skills */
+export class IncreasedAreaGem extends SupportGem {
+  constructor() {
+    super('inc_aoe', 'Increased Area of Effect', '🔴', ['aoe']);
+  }
+
+  getDescription(): string {
+    const bonus = this.getBonus().radiusMultiplier || 1;
+    return `+${Math.round((bonus - 1) * 100)}% area of effect`;
+  }
+
+  getBonus(): SupportGemBonus {
+    // +30% increased area of effect, +1% per level
+    const radiusIncrease = 0.30 + (this.level - 1) * 0.01;
+    return {
+      radiusMultiplier: 1 + radiusIncrease
     };
   }
 }
