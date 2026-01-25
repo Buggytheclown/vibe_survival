@@ -80,8 +80,8 @@ export class ArrowAttackGem extends ProjectileAttackGem {
   constructor() {
     super('arrow', 'Arrow', '🏹', {
       damage: 1,
-      fireRate: 1000,
-      range: 300,
+      fireRate: 500,
+      range: 250,
       projectileSpeed: 400
     });
   }
@@ -154,7 +154,7 @@ export class BlastAttackGem extends AoeAttackGem {
   constructor() {
     super('blast', 'Blast', '💥', {
       damage: 1,
-      fireRate: 2000,
+      fireRate: 1000,
       range: 200,
       radius: 50
     });
@@ -177,7 +177,7 @@ export class AuraAttackGem extends AoeAttackGem {
     super('aura', 'Aura', '🔮', {
       damage: 1,
       fireRate: 1000,  // Ticks every 1 second
-      range: 300,        // Centered on player (no targeting)
+      range: 150,        // Centered on player (no targeting)
       radius: 80       // Aura radius around player
     });
   }

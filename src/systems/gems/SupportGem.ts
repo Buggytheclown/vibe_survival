@@ -88,10 +88,10 @@ export class ChainGem extends SupportGem {
   }
 
   getBonus(): SupportGemBonus {
-    // +2 chains always, 30% less damage (+1% per 1 level)
+    // chains always, 30% less damage (+1% per 1 level)
     const damageReduction = 0.30 - (this.level - 1) * 0.01;
     return {
-      bounceCount: 2,
+      bounceCount: 3,
       damageMultiplier: 1 - Math.max(0, damageReduction)
     };
   }
@@ -110,10 +110,10 @@ export class ForkGem extends SupportGem {
   }
 
   getBonus(): SupportGemBonus {
-    // Forks into 2 projectiles on first hit, 10% less damage (+1% per 1 level)
+    // Forks into projectiles on first hit, 10% less damage (+1% per 1 level)
     const damageReduction = 0.10 - (this.level - 1) * 0.01;
     return {
-      forkCount: 1,
+      forkCount: 2,
       damageMultiplier: 1 - Math.max(0, damageReduction)
     };
   }
@@ -136,7 +136,7 @@ export class PierceGem extends SupportGem {
     const additionalPierce = Math.floor((this.level - 1) / 8);
     const damageBonus = (this.level - 1) * 0.01;
     return {
-      pierceCount: 2 + additionalPierce,
+      pierceCount: 3 + additionalPierce,
       damageMultiplier: 1 + damageBonus
     };
   }

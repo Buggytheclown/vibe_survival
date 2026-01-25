@@ -18,9 +18,9 @@ export class EnemySpawner {
   // Distance-based spawning parameters
   private baseSpawnInterval: number = 2000; // Slow spawn when close to camp
   private minSpawnInterval: number = 100;   // Fast spawn when far from camp
-  private baseMaxEnemies: number = 100;      // Few enemies near camp
-  private maxMaxEnemies: number = 1000;       // Many enemies far from camp
-  private maxDifficultyDistance: number = 10000; // Distance at which difficulty is maxed
+  private baseMaxEnemies: number = 10;      // Few enemies near camp
+  private maxMaxEnemies: number = 100;       // Many enemies far from camp
+  private maxDifficultyDistance: number = 5000; // Distance at which difficulty is maxed
 
   // Group spawning parameters
   private baseGroupSize: number = 1;        // Spawn 1 enemy at minimum difficulty
