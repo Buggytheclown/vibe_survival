@@ -30,10 +30,16 @@ export class GemUI {
   private modalClickAreas: ClickableArea[] = [];
   private isModalOpen = false;
 
+  // Pagination state
+  private currentPage = 0;
+  private currentModalType: 'attack' | 'support' = 'attack';
+  private currentSlotIndex = 0;
+
   // Layout
   private readonly PANEL_X = 730;
   private readonly PANEL_Y = 111;
   private readonly SLOT_SIZE = 50;
+  private readonly GEMS_PER_PAGE = 6; // 3 cols × 2 rows
 
   constructor(scene: Phaser.Scene, gemSystem: GemSystem) {
     this.scene = scene;
@@ -54,7 +60,7 @@ export class GemUI {
           }
         }
         // Click outside modal closes it
-        if (!this.hitTest(x, y, 400, 300, 400, 350)) {
+        if (!this.hitTest(x, y, 400, 300, 420, 420)) {
           this.closeModal();
         }
         return;
@@ -127,35 +133,63 @@ export class GemUI {
   private openModal(type: 'attack' | 'support', slotIndex: number): void {
     if (this.isModalOpen) return;
     this.isModalOpen = true;
-    this.modalClickAreas = [];
+    this.currentModalType = type;
+    this.currentSlotIndex = slotIndex;
+    this.currentPage = 0;
     this.scene.physics.pause();
+    this.renderModal();
+  }
+
+  private renderModal(): void {
+    // Clear previous modal elements
+    this.modalElements.forEach(el => el.destroy());
+    this.modalElements = [];
+    this.modalClickAreas = [];
+
+    const type = this.currentModalType;
+    const slotIndex = this.currentSlotIndex;
+    const gems = type === 'attack' ? this.gemSystem.getAvailableAttackGems() : this.gemSystem.getAvailableSupportGems();
+    const totalPages = Math.ceil(gems.length / this.GEMS_PER_PAGE);
+    const showPagination = totalPages > 1;
 
     // Overlay & background
     this.addModalRect(400, 300, 800, 600, 0x000000, 0.85, 500);
-    this.addModalRect(400, 300, 400, 350, 0x1a1a2e, 1, 501).setStrokeStyle(2, 0x4a4a8a);
+    this.addModalRect(400, 300, 420, 420, 0x1a1a2e, 1, 501).setStrokeStyle(2, 0x4a4a8a);
 
-    // Title & close
-    this.addModalText(400, 150, type === 'attack' ? 'Select Attack Gem' : 'Select Support Gem', 20, '#fff', 502);
-    this.addModalText(580, 140, '✕', 24, '#888', 502);
-    this.modalClickAreas.push({ x: 580, y: 140, w: 40, h: 40, action: () => this.closeModal() });
+    // Title & close button
+    this.addModalText(400, 120, type === 'attack' ? 'Select Attack Gem' : 'Select Support Gem', 18, '#fff', 502);
+    this.addModalText(590, 115, '✕', 22, '#888', 502);
+    this.modalClickAreas.push({ x: 590, y: 115, w: 40, h: 40, action: () => this.closeModal() });
 
-    // Gem cards
-    const gems = type === 'attack' ? this.gemSystem.getAvailableAttackGems() : this.gemSystem.getAvailableSupportGems();
-    const cardW = 100, cardH = 140, gap = 20;
-    const startX = 400 - (gems.length * cardW + (gems.length - 1) * gap) / 2 + cardW / 2;
+    // Divider line after title (margin)
+    const divider = this.scene.add.graphics().setScrollFactor(0).setDepth(502);
+    divider.lineStyle(1, 0x4a4a8a, 0.5);
+    divider.lineBetween(240, 145, 560, 145);
+    this.modalElements.push(divider);
 
-    gems.forEach((gem, i) => {
-      const cx = startX + i * (cardW + gap), cy = 300;
+    // Gem cards - paginated
+    const cardW = 110, cardH = 120, gap = 12;
+    const cols = 3;
+    const pageGems = gems.slice(this.currentPage * this.GEMS_PER_PAGE, (this.currentPage + 1) * this.GEMS_PER_PAGE);
+    const totalW = Math.min(pageGems.length, cols) * cardW + (Math.min(pageGems.length, cols) - 1) * gap;
+    const startX = 400 - totalW / 2 + cardW / 2;
+    const startY = 220;
+
+    pageGems.forEach((gem, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const cx = startX + col * (cardW + gap);
+      const cy = startY + row * (cardH + gap);
       const equipped = type === 'attack' 
         ? this.gemSystem.getAttackGem()?.id === gem.id 
         : this.gemSystem.getSocket().supportGems[slotIndex]?.id === gem.id;
 
       this.addModalRect(cx, cy, cardW, cardH, 0x2a2a4e, 1, 502)
         .setStrokeStyle(equipped ? 3 : 2, equipped ? 0x00ff88 : 0x4a4a8a);
-      this.addModalText(cx, cy - 35, gem.icon, 40, '#fff', 503);
-      this.addModalText(cx, cy + 15, gem.name, 11, '#fff', 503);
-      this.addModalText(cx, cy + 35, `Lv.${gem.level}`, 10, '#0ff', 503);
-      this.addModalText(cx, cy + 55, gem.getDescription(), 8, '#888', 503, cardW - 10);
+      this.addModalText(cx, cy - 30, gem.icon, 32, '#fff', 503);
+      this.addModalText(cx, cy + 8, gem.name, 9, '#fff', 503, cardW - 10);
+      this.addModalText(cx, cy + 30, `Lv.${gem.level}`, 9, '#0ff', 503);
+      this.addModalText(cx, cy + 48, gem.getDescription(), 7, '#888', 503, cardW - 10);
 
       this.modalClickAreas.push({
         x: cx, y: cy, w: cardW, h: cardH,
@@ -167,12 +201,41 @@ export class GemUI {
       });
     });
 
+    // Pagination controls
+    if (showPagination) {
+      const navY = 410;
+      
+      // Previous button
+      if (this.currentPage > 0) {
+        this.addModalRect(300, navY, 60, 30, 0x3a3a5e, 1, 502).setStrokeStyle(1, 0x5a5a8a);
+        this.addModalText(300, navY, '◀ Prev', 10, '#fff', 503);
+        this.modalClickAreas.push({
+          x: 300, y: navY, w: 60, h: 30,
+          action: () => { this.currentPage--; this.renderModal(); }
+        });
+      }
+
+      // Page indicator
+      this.addModalText(400, navY, `${this.currentPage + 1} / ${totalPages}`, 11, '#888', 503);
+
+      // Next button
+      if (this.currentPage < totalPages - 1) {
+        this.addModalRect(500, navY, 60, 30, 0x3a3a5e, 1, 502).setStrokeStyle(1, 0x5a5a8a);
+        this.addModalText(500, navY, 'Next ▶', 10, '#fff', 503);
+        this.modalClickAreas.push({
+          x: 500, y: navY, w: 60, h: 30,
+          action: () => { this.currentPage++; this.renderModal(); }
+        });
+      }
+    }
+
     // Unequip button
     if (type === 'support' && this.gemSystem.getSocket().supportGems[slotIndex]) {
-      this.addModalRect(400, 430, 120, 30, 0x4a2a2a, 1, 502).setStrokeStyle(1, 0xff4444);
-      this.addModalText(400, 430, 'Unequip', 12, '#f44', 503);
+      const unequipY = showPagination ? 455 : 430;
+      this.addModalRect(400, unequipY, 120, 30, 0x4a2a2a, 1, 502).setStrokeStyle(1, 0xff4444);
+      this.addModalText(400, unequipY, 'Unequip', 12, '#f44', 503);
       this.modalClickAreas.push({
-        x: 400, y: 430, w: 120, h: 30,
+        x: 400, y: unequipY, w: 120, h: 30,
         action: () => { this.gemSystem.unequipSupportGem(slotIndex); this.closeModal(); }
       });
     }
