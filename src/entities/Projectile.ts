@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Player } from './Player';
 import { Enemy } from './Enemy';
+import { GemSystem } from '../systems/GemSystem';
 
 export class Projectile extends Phaser.Physics.Arcade.Sprite {
   speed: number;
@@ -13,35 +14,13 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   static readonly BOUNCE_RANGE = 250; // Max distance to bounce to next enemy
   static readonly BOUNCE_SPEED_MULTIPLIER = 1.15; // Speed boost per bounce
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
-    // Create projectile texture if it doesn't exist
-    if (!scene.textures.exists('projectile')) {
-      const graphics = scene.add.graphics();
-
-      // Arrow shaft (brown wood)
-      graphics.fillStyle(0x8B4513, 1);
-      graphics.fillRect(2, 3, 12, 2);
-
-      // Arrow tip (silver/gray metal)
-      graphics.fillStyle(0xC0C0C0, 1);
-      graphics.fillTriangle(14, 4, 20, 4, 14, 0);
-      graphics.fillTriangle(14, 4, 20, 4, 14, 8);
-
-      // Fletching (red feathers)
-      graphics.fillStyle(0xe94560, 1);
-      graphics.fillTriangle(0, 0, 4, 4, 0, 4);
-      graphics.fillTriangle(0, 8, 4, 4, 0, 4);
-
-      graphics.generateTexture('projectile', 20, 8);
-      graphics.destroy();
-    }
-
-    super(scene, x, y, 'projectile');
+  constructor(scene: Phaser.Scene, x: number, y: number, textureKey: string = 'projectile-arrow', speed: number = 400) {
+    super(scene, x, y, textureKey);
 
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
-    this.baseSpeed = 400;
+    this.baseSpeed = speed;
     this.speed = this.baseSpeed;
     this.damage = 1;
     this.lifespan = 2000;
@@ -146,61 +125,61 @@ export class Weapon {
   player: Player;
   projectileGroup: Phaser.Physics.Arcade.Group;
   enemyGroup: Phaser.Physics.Arcade.Group;
-  fireRate: number;
-  baseFireRate: number;
-  aspdBonus: number;
-  range: number;
-  damage: number;
-  projectileCount: number;
-  bounceCount: number;
+  gemSystem: GemSystem;
   fireTimer: Phaser.Time.TimerEvent;
+  private currentFireRate: number;
 
   constructor(
     scene: Phaser.Scene,
     player: Player,
     projectileGroup: Phaser.Physics.Arcade.Group,
-    enemyGroup: Phaser.Physics.Arcade.Group
+    enemyGroup: Phaser.Physics.Arcade.Group,
+    gemSystem: GemSystem
   ) {
     this.scene = scene;
     this.player = player;
     this.projectileGroup = projectileGroup;
     this.enemyGroup = enemyGroup;
-    this.baseFireRate = 1000;
-    this.fireRate = this.baseFireRate;
-    this.aspdBonus = 0;
-    this.range = 300;
-    this.damage = 1;
-    this.projectileCount = 1;
-    this.bounceCount = 0;
+    this.gemSystem = gemSystem;
+
+    // Get initial stats from gem system
+    const stats = this.gemSystem.getComputedStats();
+    this.currentFireRate = stats.fireRate;
 
     // Start auto-firing
     this.fireTimer = scene.time.addEvent({
-      delay: this.fireRate,
+      delay: this.currentFireRate,
       callback: this.fire,
       callbackScope: this,
       loop: true
     });
+
+    // Listen for gem changes to update fire rate
+    this.gemSystem.onGemChange(() => this.updateFireRate());
   }
 
-  setFireRate(newRate: number): void {
-    this.fireRate = Math.max(100, newRate);
-    this.fireTimer.remove();
-    this.fireTimer = this.scene.time.addEvent({
-      delay: this.fireRate,
-      callback: this.fire,
-      callbackScope: this,
-      loop: true
-    });
-  }
-
-  addAspdBonus(bonus: number): void {
-    this.aspdBonus += bonus;
-    const newRate = this.baseFireRate / (1 + this.aspdBonus);
-    this.setFireRate(newRate);
+  private updateFireRate(): void {
+    const stats = this.gemSystem.getComputedStats();
+    if (stats.fireRate !== this.currentFireRate) {
+      this.currentFireRate = stats.fireRate;
+      this.fireTimer.remove();
+      this.fireTimer = this.scene.time.addEvent({
+        delay: this.currentFireRate,
+        callback: this.fire,
+        callbackScope: this,
+        loop: true
+      });
+    }
   }
 
   fire(): void {
     if (!this.player || !this.player.active) return;
+
+    // Get current stats from gem system
+    const stats = this.gemSystem.getComputedStats();
+    const attackGem = this.gemSystem.getAttackGem();
+    
+    if (!attackGem) return;
 
     const nearestEnemy = Projectile.findNearestEnemy(this.player, this.enemyGroup);
 
@@ -209,20 +188,26 @@ export class Weapon {
         this.player.x, this.player.y, nearestEnemy.x, nearestEnemy.y
       );
 
-      if (distance <= this.range) {
+      if (distance <= stats.range) {
         const baseAngle = Phaser.Math.Angle.Between(
           this.player.x, this.player.y, nearestEnemy.x, nearestEnemy.y
         );
 
         // Fire multiple projectiles in a spread pattern
         const spreadAngle = 0.15;
-        const startOffset = -((this.projectileCount - 1) / 2) * spreadAngle;
+        const startOffset = -((stats.projectileCount - 1) / 2) * spreadAngle;
 
-        for (let i = 0; i < this.projectileCount; i++) {
+        for (let i = 0; i < stats.projectileCount; i++) {
           const angle = baseAngle + startOffset + (i * spreadAngle);
-          const projectile = new Projectile(this.scene, this.player.x, this.player.y);
-          projectile.damage = this.damage;
-          projectile.bounceCount = this.bounceCount;
+          const projectile = new Projectile(
+            this.scene,
+            this.player.x,
+            this.player.y,
+            attackGem.getProjectileTextureKey(),
+            stats.projectileSpeed
+          );
+          projectile.damage = stats.damage;
+          projectile.bounceCount = stats.bounceCount;
           this.projectileGroup.add(projectile);
           projectile.fireAtAngle(angle);
         }

@@ -17,4 +17,5 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [GameScene]
 };
 
-new Phaser.Game(config);
+// Expose game globally for debugging
+(window as any).game = new Phaser.Game(config);

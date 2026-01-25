@@ -1,27 +1,24 @@
 import Phaser from 'phaser';
 import { Player } from '../entities/Player';
-import { LevelSystem } from '../systems/LevelSystem';
+import { GemSystem } from '../systems/GemSystem';
 
 export class PlayerStatsUI {
-  private scene: Phaser.Scene;
   private player: Player;
-  private levelSystem: LevelSystem;
+  private gemSystem: GemSystem;
   
   private container: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Graphics;
   private hpText: Phaser.GameObjects.Text;
-  private xpBar: Phaser.GameObjects.Graphics;
-  private levelText: Phaser.GameObjects.Text;
+  private attackGemText: Phaser.GameObjects.Text;
 
   private readonly panelWidth = 220;
-  private readonly panelHeight = 70;
+  private readonly panelHeight = 50;
   private readonly barWidth = 180;
   private readonly margin = 12;
 
-  constructor(scene: Phaser.Scene, player: Player, levelSystem: LevelSystem) {
-    this.scene = scene;
+  constructor(scene: Phaser.Scene, player: Player, gemSystem: GemSystem) {
     this.player = player;
-    this.levelSystem = levelSystem;
+    this.gemSystem = gemSystem;
 
     // Main container
     this.container = scene.add.container(16, 16);
@@ -65,25 +62,13 @@ export class PlayerStatsUI {
     this.hpText.setOrigin(0.5);
     this.container.add(this.hpText);
 
-    // XP Label with level
-    this.levelText = scene.add.text(this.margin, 40, '⭐ Lv.1', {
+    // Attack gem info (small text showing current attack gem)
+    this.attackGemText = scene.add.text(this.margin, 32, '', {
       fontFamily: 'monospace',
-      fontSize: '11px',
-      color: '#00ffff'
+      fontSize: '10px',
+      color: '#e94560'
     });
-    this.container.add(this.levelText);
-
-    // XP bar background
-    const xpBarBg = scene.add.graphics();
-    xpBarBg.fillStyle(0x1a1a1a, 1);
-    xpBarBg.fillRoundedRect(this.margin + 55, 38, this.barWidth - 55, 14, 4);
-    xpBarBg.lineStyle(1, 0x00ffff, 0.5);
-    xpBarBg.strokeRoundedRect(this.margin + 55, 38, this.barWidth - 55, 14, 4);
-    this.container.add(xpBarBg);
-
-    // XP fill bar
-    this.xpBar = scene.add.graphics();
-    this.container.add(this.xpBar);
+    this.container.add(this.attackGemText);
 
     this.update();
   }
@@ -104,17 +89,12 @@ export class PlayerStatsUI {
     }
     this.hpText.setText(`${this.player.health}/${this.player.maxHealth}`);
 
-    // Update XP bar
-    const xpPercent = this.levelSystem.getExpProgress();
-    const xpFillWidth = (this.barWidth - 55 - 4) * xpPercent;
-
-    this.xpBar.clear();
-    if (xpFillWidth > 0) {
-      this.xpBar.fillStyle(0x00ffff, 1);
-      this.xpBar.fillRoundedRect(this.margin + 57, 40, xpFillWidth, 10, 3);
+    // Update attack gem display
+    const attackGem = this.gemSystem.getAttackGem();
+    if (attackGem) {
+      this.attackGemText.setText(`${attackGem.icon} ${attackGem.name} Lv.${attackGem.level}`);
+    } else {
+      this.attackGemText.setText('No weapon equipped');
     }
-
-    // Update level text
-    this.levelText.setText(`⭐ Lv.${this.levelSystem.level}`);
   }
 }

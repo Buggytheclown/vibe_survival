@@ -1,0 +1,213 @@
+import Phaser from 'phaser';
+import { BaseGem } from './gems/Gem';
+import { AttackGem, ArrowAttackGem } from './gems/AttackGem';
+import { SupportGem, SplitShotGem, BouncingShotsGem, AspdUpGem } from './gems/SupportGem';
+
+export interface ComputedGemStats {
+  damage: number;
+  fireRate: number;
+  range: number;
+  projectileSpeed: number;
+  projectileCount: number;
+  bounceCount: number;
+}
+
+export class GemSocket {
+  attackGem: AttackGem | null = null;
+  supportGems: (SupportGem | null)[] = [null, null, null];
+
+  getEquippedGems(): BaseGem[] {
+    const gems: BaseGem[] = [];
+    if (this.attackGem) gems.push(this.attackGem);
+    this.supportGems.forEach(gem => {
+      if (gem) gems.push(gem);
+    });
+    return gems;
+  }
+
+  getEquippedCount(): number {
+    return this.getEquippedGems().length;
+  }
+}
+
+export class GemSystem {
+  private scene: Phaser.Scene;
+  private socket: GemSocket;
+  
+  // All available gems (unlocked)
+  private availableAttackGems: AttackGem[] = [];
+  private availableSupportGems: SupportGem[] = [];
+
+  // Event emitter for gem changes
+  private onGemChangeCallbacks: (() => void)[] = [];
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+    this.socket = new GemSocket();
+
+    // Initialize all available gems
+    this.initializeGems();
+
+    // Equip default attack gem
+    this.equipAttackGem(this.availableAttackGems[0]);
+  }
+
+  private initializeGems(): void {
+    // Attack gems
+    this.availableAttackGems = [
+      new ArrowAttackGem()
+    ];
+
+    // Support gems
+    this.availableSupportGems = [
+      new SplitShotGem(),
+      new BouncingShotsGem(),
+      new AspdUpGem()
+    ];
+
+    // Create projectile textures for all attack gems
+    this.availableAttackGems.forEach(gem => {
+      gem.createProjectileTexture(this.scene);
+    });
+  }
+
+  // Gem equipment methods
+  equipAttackGem(gem: AttackGem): void {
+    this.socket.attackGem = gem;
+    gem.createProjectileTexture(this.scene);
+    this.notifyGemChange();
+  }
+
+  equipSupportGem(gem: SupportGem, slotIndex: number): void {
+    if (slotIndex < 0 || slotIndex >= 3) return;
+    
+    // Remove gem from any other slot first
+    for (let i = 0; i < this.socket.supportGems.length; i++) {
+      if (this.socket.supportGems[i]?.id === gem.id) {
+        this.socket.supportGems[i] = null;
+      }
+    }
+    
+    this.socket.supportGems[slotIndex] = gem;
+    this.notifyGemChange();
+  }
+
+  unequipSupportGem(slotIndex: number): void {
+    if (slotIndex < 0 || slotIndex >= 3) return;
+    this.socket.supportGems[slotIndex] = null;
+    this.notifyGemChange();
+  }
+
+  // XP distribution
+  distributeExperience(totalExp: number): void {
+    const equippedGems = this.socket.getEquippedGems();
+    if (equippedGems.length === 0) return;
+
+    const expPerGem = Math.floor(totalExp / equippedGems.length);
+    const remainder = totalExp % equippedGems.length;
+
+    equippedGems.forEach((gem, index) => {
+      // Give remainder XP to first gems
+      const bonus = index < remainder ? 1 : 0;
+      gem.addExperience(expPerGem + bonus);
+    });
+
+    this.notifyGemChange();
+  }
+
+  // Compute final stats from attack gem + support gems
+  getComputedStats(): ComputedGemStats {
+    const attackGem = this.socket.attackGem;
+    
+    if (!attackGem) {
+      return {
+        damage: 1,
+        fireRate: 1000,
+        range: 300,
+        projectileSpeed: 400,
+        projectileCount: 1,
+        bounceCount: 0
+      };
+    }
+
+    // Start with attack gem base stats
+    let damage = attackGem.getDamage();
+    let fireRate = attackGem.getFireRate();
+    let range = attackGem.getRange();
+    const projectileSpeed = attackGem.getProjectileSpeed();
+    let projectileCount = 1;
+    let bounceCount = 0;
+    let totalAspdBonus = 0;
+
+    // Apply support gem bonuses
+    this.socket.supportGems.forEach(supportGem => {
+      if (!supportGem) return;
+
+      const bonus = supportGem.getBonus();
+      
+      if (bonus.projectileCount) {
+        projectileCount += bonus.projectileCount;
+      }
+      if (bonus.bounceCount) {
+        bounceCount += bonus.bounceCount;
+      }
+      if (bonus.aspdBonus) {
+        totalAspdBonus += bonus.aspdBonus;
+      }
+      if (bonus.damageMultiplier) {
+        damage = Math.floor(damage * bonus.damageMultiplier);
+      }
+      if (bonus.rangeMultiplier) {
+        range = Math.floor(range * bonus.rangeMultiplier);
+      }
+    });
+
+    // Apply attack speed bonus
+    if (totalAspdBonus > 0) {
+      fireRate = Math.max(100, fireRate / (1 + totalAspdBonus));
+    }
+
+    return {
+      damage,
+      fireRate,
+      range,
+      projectileSpeed,
+      projectileCount,
+      bounceCount
+    };
+  }
+
+  // Getters
+  getSocket(): GemSocket {
+    return this.socket;
+  }
+
+  getAttackGem(): AttackGem | null {
+    return this.socket.attackGem;
+  }
+
+  getAvailableAttackGems(): AttackGem[] {
+    return this.availableAttackGems;
+  }
+
+  getAvailableSupportGems(): SupportGem[] {
+    return this.availableSupportGems;
+  }
+
+  // Get unequipped support gems
+  getUnequippedSupportGems(): SupportGem[] {
+    const equippedIds = new Set(
+      this.socket.supportGems.filter(g => g !== null).map(g => g!.id)
+    );
+    return this.availableSupportGems.filter(gem => !equippedIds.has(gem.id));
+  }
+
+  // Event handling
+  onGemChange(callback: () => void): void {
+    this.onGemChangeCallbacks.push(callback);
+  }
+
+  private notifyGemChange(): void {
+    this.onGemChangeCallbacks.forEach(cb => cb());
+  }
+}

@@ -4,12 +4,12 @@ import { Enemy } from '../entities/Enemy';
 import { EnemySpawner } from '../systems/EnemySpawner';
 import { Projectile, Weapon } from '../entities/Projectile';
 import { ExperienceShard } from '../entities/ExperienceShard';
-import { LevelSystem } from '../systems/LevelSystem';
-import { LevelUpUI } from '../ui/LevelUpUI';
+import { GemSystem } from '../systems/GemSystem';
 import { Camp } from '../entities/Camp';
 import { Background } from '../systems/Background';
 import { PlayerStatsUI } from '../ui/PlayerStatsUI';
 import { GameInfoUI } from '../ui/GameInfoUI';
+import { GemUI } from '../ui/GemUI';
 
 export class GameScene extends Phaser.Scene {
   player!: Player;
@@ -18,14 +18,15 @@ export class GameScene extends Phaser.Scene {
   expShards!: Phaser.Physics.Arcade.Group;
   enemySpawner!: EnemySpawner;
   weapon!: Weapon;
-  levelSystem!: LevelSystem;
-  levelUpUI!: LevelUpUI;
+  gemSystem!: GemSystem;
   isPaused: boolean = false;
   camp!: Camp;
 
   private background!: Background;
   private playerStatsUI!: PlayerStatsUI;
   private gameInfoUI!: GameInfoUI;
+  // @ts-ignore - GemUI is used for side effects (rendering)
+  private gemUI!: GemUI;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -66,8 +67,11 @@ export class GameScene extends Phaser.Scene {
     // Setup enemy spawner
     this.enemySpawner = new EnemySpawner(this, this.enemies);
 
-    // Setup weapon system
-    this.weapon = new Weapon(this, this.player, this.projectiles, this.enemies);
+    // Setup gem system (must be created before weapon)
+    this.gemSystem = new GemSystem(this);
+
+    // Setup weapon system (now uses gem system for stats)
+    this.weapon = new Weapon(this, this.player, this.projectiles, this.enemies, this.gemSystem);
 
     // Setup collisions
     this.setupCollisions();
@@ -76,22 +80,12 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
     this.cameras.main.setZoom(1);
 
-    // Level system
-    this.levelSystem = new LevelSystem(this);
-    this.levelUpUI = new LevelUpUI(this);
     this.isPaused = false;
 
     // Create UI elements
-    this.playerStatsUI = new PlayerStatsUI(this, this.player, this.levelSystem);
+    this.playerStatsUI = new PlayerStatsUI(this, this.player, this.gemSystem);
     this.gameInfoUI = new GameInfoUI(this);
-  }
-
-  private showLevelUpScreen(): void {
-    const upgrades = this.levelSystem.getRandomUpgrades(3);
-    this.levelUpUI.show(upgrades, (selectedUpgrade) => {
-      selectedUpgrade.apply(this.player, this.weapon);
-      this.playerStatsUI.update();
-    });
+    this.gemUI = new GemUI(this, this.gemSystem);
   }
 
   private setupCollisions(): void {
@@ -173,12 +167,9 @@ export class GameScene extends Phaser.Scene {
     const shard = shardObj as ExperienceShard;
     const value = shard.collect();
     if (value > 0) {
-      const leveledUp = this.levelSystem.addExperience(value);
+      // Distribute XP to all equipped gems
+      this.gemSystem.distributeExperience(value);
       this.playerStatsUI.update();
-
-      if (leveledUp) {
-        this.showLevelUpScreen();
-      }
     }
   }
 
