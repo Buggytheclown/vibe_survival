@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { Player } from './Player';
 import { Enemy } from './Enemy';
 import { GemSystem } from '../systems/GemSystem';
-import { AoeAttackGem, ProjectileAttackGem } from '../systems/gems/AttackGem';
+import { AoeAttackGem, AuraAttackGem, ProjectileAttackGem } from '../systems/gems/AttackGem';
 
 export class Projectile extends Phaser.Physics.Arcade.Sprite {
   speed: number;
@@ -169,6 +169,10 @@ export class Weapon {
   private currentFireRate: number;
   private onAoeKillCallbacks: ((enemy: Enemy) => void)[] = [];
 
+  // Persistent aura visual
+  private auraCircle: Phaser.GameObjects.Arc | null = null;
+  private auraGlow: Phaser.GameObjects.Arc | null = null;
+
   constructor(
     scene: Phaser.Scene,
     player: Player,
@@ -194,8 +198,84 @@ export class Weapon {
       loop: true
     });
 
-    // Listen for gem changes to update fire rate
-    this.gemSystem.onGemChange(() => this.updateFireRate());
+    // Listen for gem changes to update fire rate and aura
+    this.gemSystem.onGemChange(() => {
+      this.updateFireRate();
+      this.updateAuraVisual();
+    });
+
+    // Initial aura check
+    this.updateAuraVisual();
+  }
+
+  /** Update method - call from scene update to move aura with player */
+  update(): void {
+    // Move aura with player
+    if (this.auraCircle && this.player.active) {
+      this.auraCircle.setPosition(this.player.x, this.player.y);
+    }
+    if (this.auraGlow && this.player.active) {
+      this.auraGlow.setPosition(this.player.x, this.player.y);
+    }
+  }
+
+  /** Create or destroy aura visual based on equipped attack gem */
+  private updateAuraVisual(): void {
+    const attackGem = this.gemSystem.getAttackGem();
+    const isAura = attackGem instanceof AuraAttackGem;
+    const stats = this.gemSystem.getComputedStats();
+    const isPoisoned = stats.poisonEnabled;
+
+    if (isAura) {
+      // Create aura if it doesn't exist
+      if (!this.auraCircle) {
+        const radius = stats.radius;
+        const fillColor = isPoisoned ? 0x113311 : 0x220033;
+        const strokeColor = isPoisoned ? 0x33ff33 : 0x9966ff;
+
+        // Outer circle (main aura boundary)
+        this.auraCircle = this.scene.add.circle(
+          this.player.x, this.player.y, radius, fillColor, 0.15
+        );
+        this.auraCircle.setStrokeStyle(2, strokeColor, 0.6);
+        this.auraCircle.setDepth(3);
+
+        // Inner glow
+        this.auraGlow = this.scene.add.circle(
+          this.player.x, this.player.y, radius * 0.7, fillColor, 0.1
+        );
+        this.auraGlow.setDepth(2);
+      } else {
+        // Update colors if poison status changed
+        const fillColor = isPoisoned ? 0x113311 : 0x220033;
+        const strokeColor = isPoisoned ? 0x33ff33 : 0x9966ff;
+        this.auraCircle.setFillStyle(fillColor, 0.15);
+        this.auraCircle.setStrokeStyle(2, strokeColor, 0.6);
+        if (this.auraGlow) {
+          this.auraGlow.setFillStyle(fillColor, 0.1);
+        }
+        // Update radius if it changed
+        this.auraCircle.setRadius(stats.radius);
+        if (this.auraGlow) {
+          this.auraGlow.setRadius(stats.radius * 0.7);
+        }
+      }
+    } else {
+      // Destroy aura if switching away from aura gem
+      this.destroyAuraVisual();
+    }
+  }
+
+  /** Destroy the aura visual */
+  private destroyAuraVisual(): void {
+    if (this.auraCircle) {
+      this.auraCircle.destroy();
+      this.auraCircle = null;
+    }
+    if (this.auraGlow) {
+      this.auraGlow.destroy();
+      this.auraGlow = null;
+    }
   }
 
   /** Register callback for when an enemy is killed by AOE attack */
@@ -226,7 +306,13 @@ export class Weapon {
 
     if (!attackGem) return;
 
-    // Handle AOE attack
+    // Handle Aura attack (continuous damage around player)
+    if (attackGem instanceof AuraAttackGem) {
+      this.fireAura(stats.damage, stats.radius);
+      return;
+    }
+
+    // Handle AOE attack (blast at enemy location)
     if (attackGem instanceof AoeAttackGem) {
       this.fireBlast(stats.damage, stats.radius, stats.range);
       return;
@@ -288,6 +374,93 @@ export class Weapon {
     }
   }
 
+  private fireAura(damage: number, radius: number): void {
+    const stats = this.gemSystem.getComputedStats();
+    
+    // Pulse the existing aura visual
+    this.pulseAura(radius, stats.poisonEnabled);
+
+    // Deal damage centered on player
+    this.dealAoeDamage(this.player.x, this.player.y, damage, radius, radius, stats);
+  }
+
+  /** Shared AOE damage logic for both Blast and Aura */
+  private dealAoeDamage(
+    centerX: number,
+    centerY: number,
+    damage: number,
+    radius: number,
+    transferRange: number,
+    stats: ReturnType<GemSystem['getComputedStats']>
+  ): void {
+    const { poisonEnabled, poisonDuration, poisonBaseDuration, poisonDamageMultiplier } = stats;
+
+    // Calculate poison DPS if enabled
+    let damagePerSecond = 0;
+    if (poisonEnabled && poisonBaseDuration > 0) {
+      const totalPoisonDamage = damage * poisonDamageMultiplier;
+      const baseDurationSeconds = poisonBaseDuration / 1000;
+      damagePerSecond = totalPoisonDamage / baseDurationSeconds;
+    }
+
+    // Find and damage all enemies within radius
+    this.enemyGroup.getChildren().forEach((obj) => {
+      const enemy = obj as Enemy;
+      if (!enemy.active) return;
+
+      const dist = Phaser.Math.Distance.Between(centerX, centerY, enemy.x, enemy.y);
+
+      if (dist <= radius) {
+        if (poisonEnabled) {
+          enemy.applyPoison(damagePerSecond, poisonDuration, transferRange);
+        } else {
+          const killed = enemy.takeDamage(damage);
+          if (killed) {
+            this.onAoeKillCallbacks.forEach(cb => cb(enemy));
+          }
+        }
+      }
+    });
+  }
+
+  /** Pulse the existing aura visual when dealing damage */
+  private pulseAura(radius: number, isPoison: boolean): void {
+    if (!this.auraCircle) return;
+
+    const strokeColor = isPoison ? 0x33ff33 : 0x9966ff;
+
+    // Create a pulse ring that expands outward
+    const pulseRing = this.scene.add.circle(
+      this.player.x, this.player.y, radius * 0.5, 0x000000, 0
+    );
+    pulseRing.setStrokeStyle(3, strokeColor, 0.8);
+    pulseRing.setDepth(4);
+
+    // Animate pulse ring expanding and fading
+    this.scene.tweens.add({
+      targets: pulseRing,
+      radius: radius * 1.1,
+      alpha: 0,
+      duration: 400,
+      ease: 'Sine.easeOut',
+      onComplete: () => {
+        pulseRing.destroy();
+      }
+    });
+
+    // Also briefly brighten the main aura
+    if (this.auraCircle) {
+      const originalAlpha = 0.15;
+      this.auraCircle.setAlpha(0.4);
+      this.scene.tweens.add({
+        targets: this.auraCircle,
+        alpha: originalAlpha,
+        duration: 300,
+        ease: 'Sine.easeOut'
+      });
+    }
+  }
+
   private fireBlast(damage: number, radius: number, range: number): void {
     // Find nearest enemy within range
     const nearestEnemy = Projectile.findNearestEnemy(this.player, this.enemyGroup);
@@ -298,49 +471,13 @@ export class Weapon {
     );
     if (distance > range) return;
 
-    // Center blast on the nearest enemy
-    const blastX = nearestEnemy.x;
-    const blastY = nearestEnemy.y;
-
-    // Get poison stats
     const stats = this.gemSystem.getComputedStats();
-    const poisonEnabled = stats.poisonEnabled;
-    const poisonDuration = stats.poisonDuration;
-    const poisonBaseDuration = stats.poisonBaseDuration;
-    const poisonDamageMultiplier = stats.poisonDamageMultiplier;
 
     // Create visual blast effect (green tint if poison)
-    this.createBlastEffect(blastX, blastY, radius, poisonEnabled);
+    this.createBlastEffect(nearestEnemy.x, nearestEnemy.y, radius, stats.poisonEnabled);
 
-    // Calculate poison DPS if enabled
-    let damagePerSecond = 0;
-    if (poisonEnabled && poisonBaseDuration > 0) {
-      const totalPoisonDamage = damage * poisonDamageMultiplier;
-      const baseDurationSeconds = poisonBaseDuration / 1000;
-      damagePerSecond = totalPoisonDamage / baseDurationSeconds;
-    }
-
-    // Find and damage all enemies within radius of the blast
-    this.enemyGroup.getChildren().forEach((obj) => {
-      const enemy = obj as Enemy;
-      if (!enemy.active) return;
-
-      const dist = Phaser.Math.Distance.Between(blastX, blastY, enemy.x, enemy.y);
-
-      if (dist <= radius) {
-        if (poisonEnabled) {
-          // Apply poison with calculated DPS
-          enemy.applyPoison(damagePerSecond, poisonDuration, range);
-        } else {
-          // Direct damage
-          const killed = enemy.takeDamage(damage);
-          if (killed) {
-            // Notify listeners about the kill
-            this.onAoeKillCallbacks.forEach(cb => cb(enemy));
-          }
-        }
-      }
-    });
+    // Deal damage centered on enemy
+    this.dealAoeDamage(nearestEnemy.x, nearestEnemy.y, damage, radius, range, stats);
   }
 
   private createBlastEffect(x: number, y: number, radius: number, isPoison: boolean = false): void {

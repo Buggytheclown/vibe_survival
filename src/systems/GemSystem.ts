@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BaseGem } from './gems/Gem';
-import { AttackGem, ArrowAttackGem, BlastAttackGem, ProjectileAttackGem, AoeAttackGem } from './gems/AttackGem';
+import { AttackGem, ArrowAttackGem, BlastAttackGem, AuraAttackGem, ProjectileAttackGem, AoeAttackGem } from './gems/AttackGem';
 import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem, PoisonGem, IncreasedDurationGem } from './gems/SupportGem';
 
 export interface ComputedGemStats {
@@ -64,7 +64,8 @@ export class GemSystem {
     // Attack gems
     this.availableAttackGems = [
       new ArrowAttackGem(),
-      new BlastAttackGem()
+      new BlastAttackGem(),
+      new AuraAttackGem()
     ];
 
     // Support gems

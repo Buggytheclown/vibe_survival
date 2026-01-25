@@ -170,3 +170,25 @@ export class BlastAttackGem extends AoeAttackGem {
     return 'projectile-blast';
   }
 }
+
+/** Aura Attack Gem - Continuous damage aura around the player */
+export class AuraAttackGem extends AoeAttackGem {
+  constructor() {
+    super('aura', 'Aura', '🔮', {
+      damage: 1,
+      fireRate: 1000,  // Ticks every 1 second
+      range: 0,        // Centered on player (no targeting)
+      radius: 80       // Aura radius around player
+    });
+  }
+
+  getDescription(): string {
+    return `Damages nearby enemies. ${this.getDamage()} damage/sec, Radius: ${this.getRadius()}px`;
+  }
+
+  createTexture(scene: Phaser.Scene): void { }
+
+  getTextureKey(): string {
+    return 'aura';
+  }
+}

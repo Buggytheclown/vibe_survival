@@ -330,6 +330,11 @@ export class GameScene extends Phaser.Scene {
       this.playerStatsUI.update();
     }
 
+    // Update weapon (for aura visual following player)
+    if (this.weapon) {
+      this.weapon.update();
+    }
+
     // Get delta time for DOT processing
     const delta = this.game.loop.delta;
 
