@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BaseGem } from './gems/Gem';
 import { AttackGem, ArrowAttackGem } from './gems/AttackGem';
-import { SupportGem, SplitShotGem, BouncingShotsGem, AspdUpGem } from './gems/SupportGem';
+import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem } from './gems/SupportGem';
 
 export interface ComputedGemStats {
   damage: number;
@@ -10,6 +10,8 @@ export interface ComputedGemStats {
   projectileSpeed: number;
   projectileCount: number;
   bounceCount: number;
+  forkCount: number;
+  pierceCount: number;
 }
 
 export class GemSocket {
@@ -60,8 +62,11 @@ export class GemSystem {
 
     // Support gems
     this.availableSupportGems = [
-      new SplitShotGem(),
-      new BouncingShotsGem(),
+      new LesserMultipleProjectilesGem(),
+      new GreaterMultipleProjectilesGem(),
+      new ChainGem(),
+      new ForkGem(),
+      new PierceGem(),
       new AspdUpGem()
     ];
 
@@ -126,7 +131,9 @@ export class GemSystem {
         range: 300,
         projectileSpeed: 400,
         projectileCount: 1,
-        bounceCount: 0
+        bounceCount: 0,
+        forkCount: 0,
+        pierceCount: 0
       };
     }
 
@@ -137,6 +144,8 @@ export class GemSystem {
     const projectileSpeed = attackGem.getProjectileSpeed();
     let projectileCount = 1;
     let bounceCount = 0;
+    let forkCount = 0;
+    let pierceCount = 0;
     let totalAspdBonus = 0;
 
     // Apply support gem bonuses
@@ -150,6 +159,12 @@ export class GemSystem {
       }
       if (bonus.bounceCount) {
         bounceCount += bonus.bounceCount;
+      }
+      if (bonus.forkCount) {
+        forkCount += bonus.forkCount;
+      }
+      if (bonus.pierceCount) {
+        pierceCount += bonus.pierceCount;
       }
       if (bonus.aspdBonus) {
         totalAspdBonus += bonus.aspdBonus;
@@ -173,7 +188,9 @@ export class GemSystem {
       range,
       projectileSpeed,
       projectileCount,
-      bounceCount
+      bounceCount,
+      forkCount,
+      pierceCount
     };
   }
 

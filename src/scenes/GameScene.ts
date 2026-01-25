@@ -124,8 +124,11 @@ export class GameScene extends Phaser.Scene {
     const projectile = projectileObj as Projectile;
     const enemy = enemyObj as Enemy;
     
-    // Skip if we already hit this enemy (for bouncing projectiles)
+    // Skip if we already hit this enemy (for bouncing/forking projectiles)
     if (projectile.hitEnemies.has(enemy)) return;
+    
+    // Mark this enemy as hit
+    projectile.hitEnemies.add(enemy);
     
     const damage = projectile.damage || 1;
     const killed = enemy.takeDamage(damage);
@@ -135,7 +138,20 @@ export class GameScene extends Phaser.Scene {
       this.gameInfoUI.addKill();
     }
 
-    // Check if projectile can bounce
+    // Handle Pierce - projectile passes through enemy and continues
+    if (projectile.pierceCount > 0) {
+      projectile.pierceCount--;
+      return; // Continue without destroying
+    }
+
+    // Handle Fork - projectile splits into 2 on hit
+    if (projectile.forkCount > 0) {
+      this.spawnForkedProjectiles(projectile);
+      projectile.destroy();
+      return;
+    }
+
+    // Handle Chain - projectile redirects to next enemy
     if (projectile.bounceCount > 0) {
       // Find next enemy within bounce range
       const nextEnemy = Projectile.findNearestEnemyFrom(
@@ -153,6 +169,36 @@ export class GameScene extends Phaser.Scene {
     }
     
     projectile.destroy();
+  }
+
+  private spawnForkedProjectiles(parentProjectile: Projectile): void {
+    const currentAngle = parentProjectile.getCurrentAngle();
+    const forkAngle = Projectile.FORK_ANGLE;
+    
+    // Spawn 2 projectiles at ±30 degrees from original direction
+    const angles = [currentAngle - forkAngle, currentAngle + forkAngle];
+    
+    for (const angle of angles) {
+      const forkedProjectile = new Projectile(
+        this,
+        parentProjectile.x,
+        parentProjectile.y,
+        parentProjectile.textureKey,
+        parentProjectile.speed
+      );
+      
+      // Inherit properties from parent
+      forkedProjectile.damage = parentProjectile.damage;
+      forkedProjectile.bounceCount = parentProjectile.bounceCount;
+      forkedProjectile.forkCount = parentProjectile.forkCount - 1;
+      forkedProjectile.pierceCount = parentProjectile.pierceCount;
+      
+      // Copy hit enemies so forked projectiles don't hit the same enemy
+      parentProjectile.hitEnemies.forEach(e => forkedProjectile.hitEnemies.add(e));
+      
+      this.projectiles.add(forkedProjectile);
+      forkedProjectile.fireAtAngle(angle);
+    }
   }
 
   private spawnExpShard(x: number, y: number): void {

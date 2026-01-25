@@ -9,10 +9,14 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   damage: number;
   lifespan: number;
   bounceCount: number;
+  forkCount: number;
+  pierceCount: number;
   hitEnemies: Set<Enemy>;
+  textureKey: string;
   
   static readonly BOUNCE_RANGE = 250; // Max distance to bounce to next enemy
   static readonly BOUNCE_SPEED_MULTIPLIER = 1.15; // Speed boost per bounce
+  static readonly FORK_ANGLE = Math.PI / 6; // 30 degrees fork spread
 
   constructor(scene: Phaser.Scene, x: number, y: number, textureKey: string = 'projectile-arrow', speed: number = 400) {
     super(scene, x, y, textureKey);
@@ -25,7 +29,10 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     this.damage = 1;
     this.lifespan = 2000;
     this.bounceCount = 0;
+    this.forkCount = 0;
+    this.pierceCount = 0;
     this.hitEnemies = new Set();
+    this.textureKey = textureKey;
     this.setDepth(8);
 
     // Auto-destroy after lifespan
@@ -49,6 +56,12 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
       Math.sin(angle) * this.speed
     );
     this.setRotation(angle);
+  }
+
+  /** Get the current direction angle of this projectile */
+  getCurrentAngle(): number {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    return Math.atan2(body.velocity.y, body.velocity.x);
   }
 
   static findNearestEnemy(player: Player, enemies: Phaser.Physics.Arcade.Group): Enemy | null {
@@ -208,6 +221,8 @@ export class Weapon {
           );
           projectile.damage = stats.damage;
           projectile.bounceCount = stats.bounceCount;
+          projectile.forkCount = stats.forkCount;
+          projectile.pierceCount = stats.pierceCount;
           this.projectileGroup.add(projectile);
           projectile.fireAtAngle(angle);
         }

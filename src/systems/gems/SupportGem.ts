@@ -3,6 +3,8 @@ import { BaseGem } from './Gem';
 export interface SupportGemBonus {
   projectileCount?: number;
   bounceCount?: number;
+  forkCount?: number;
+  pierceCount?: number;
   aspdBonus?: number;
   damageMultiplier?: number;
   rangeMultiplier?: number;
@@ -17,38 +19,97 @@ export abstract class SupportGem extends BaseGem {
   abstract getBonus(): SupportGemBonus;
 }
 
-/** Split Shot - adds additional projectiles */
-export class SplitShotGem extends SupportGem {
+/** Lesser Multiple Projectiles - adds additional projectiles */
+export class LesserMultipleProjectilesGem extends SupportGem {
   constructor() {
-    super('split_shot', 'Split Shot', '🌟');
+    super('lmp', 'Lesser Multiple Projectiles', '🌟');
   }
 
   getDescription(): string {
-    return `+${this.getBonus().projectileCount} projectile(s) per shot`;
+    const bonus = this.getBonus().projectileCount || 0;
+    return `+${bonus} projectiles`;
   }
 
   getBonus(): SupportGemBonus {
-    // +1 projectile per level
+    // +2 projectiles base, +1 per additional level
     return {
-      projectileCount: this.level
+      projectileCount: 1 + this.level
     };
   }
 }
 
-/** Bouncing Shots - projectiles bounce to additional enemies */
-export class BouncingShotsGem extends SupportGem {
+/** Greater Multiple Projectiles - adds more projectiles than LMP */
+export class GreaterMultipleProjectilesGem extends SupportGem {
   constructor() {
-    super('bouncing_shots', 'Bouncing Shots', '🔄');
+    super('gmp', 'Greater Multiple Projectiles', '💫');
   }
 
   getDescription(): string {
-    return `Projectiles bounce to ${this.getBonus().bounceCount} additional target(s)`;
+    const bonus = this.getBonus().projectileCount || 0;
+    return `+${bonus} projectiles`;
   }
 
   getBonus(): SupportGemBonus {
-    // +1 bounce per level
+    // +4 projectiles base, +2 per additional level
+    return {
+      projectileCount: 2 + (this.level * 2)
+    };
+  }
+}
+
+/** Chain - projectiles chain to additional enemies */
+export class ChainGem extends SupportGem {
+  constructor() {
+    super('chain', 'Chain', '🔗');
+  }
+
+  getDescription(): string {
+    const bonus = this.getBonus().bounceCount || 0;
+    return `Chains to ${bonus} enemies`;
+  }
+
+  getBonus(): SupportGemBonus {
+    // +1 chain per level
     return {
       bounceCount: this.level
+    };
+  }
+}
+
+/** Fork - projectiles split into 2 on hit */
+export class ForkGem extends SupportGem {
+  constructor() {
+    super('fork', 'Fork', '🔱');
+  }
+
+  getDescription(): string {
+    const bonus = this.getBonus().forkCount || 0;
+    return `Forks ${bonus} time${bonus > 1 ? 's' : ''}`;
+  }
+
+  getBonus(): SupportGemBonus {
+    // +1 fork per level
+    return {
+      forkCount: this.level
+    };
+  }
+}
+
+/** Pierce - projectiles pass through enemies */
+export class PierceGem extends SupportGem {
+  constructor() {
+    super('pierce', 'Pierce', '➡️');
+  }
+
+  getDescription(): string {
+    const bonus = this.getBonus().pierceCount || 0;
+    return `Pierces ${bonus} enem${bonus > 1 ? 'ies' : 'y'}`;
+  }
+
+  getBonus(): SupportGemBonus {
+    // +1 pierce per level
+    return {
+      pierceCount: this.level
     };
   }
 }
