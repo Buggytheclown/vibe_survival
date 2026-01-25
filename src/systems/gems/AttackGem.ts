@@ -177,7 +177,7 @@ export class AuraAttackGem extends AoeAttackGem {
     super('aura', 'Aura', '🔮', {
       damage: 1,
       fireRate: 1000,  // Ticks every 1 second
-      range: 0,        // Centered on player (no targeting)
+      range: 300,        // Centered on player (no targeting)
       radius: 80       // Aura radius around player
     });
   }

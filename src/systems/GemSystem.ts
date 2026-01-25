@@ -209,7 +209,7 @@ export class GemSystem {
         totalAspdBonus += bonus.aspdBonus;
       }
       if (bonus.damageMultiplier) {
-        damage = Math.floor(damage * bonus.damageMultiplier);
+        damage = Math.max(1, Math.floor(damage * bonus.damageMultiplier));
       }
       if (bonus.rangeMultiplier) {
         range = Math.floor(range * bonus.rangeMultiplier);

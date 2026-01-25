@@ -51,7 +51,7 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
 
   /** Apply damage to enemy, respecting poison settings */
   applyDamageToEnemy(enemy: Enemy): boolean {
-    if (this.poisonEnabled) {
+    if (this.poisonEnabled && this.poisonBaseDuration > 0) {
       // Calculate DPS based on base duration (not extended duration)
       // This way, Increased Duration extends time but keeps same DPS = more total damage
       const totalPoisonDamage = this.damage * this.poisonDamageMultiplier;
@@ -381,7 +381,7 @@ export class Weapon {
     this.pulseAura(radius, stats.poisonEnabled);
 
     // Deal damage centered on player
-    this.dealAoeDamage(this.player.x, this.player.y, damage, radius, radius, stats);
+    this.dealAoeDamage(this.player.x, this.player.y, damage, radius, stats.range, stats);
   }
 
   /** Shared AOE damage logic for both Blast and Aura */
