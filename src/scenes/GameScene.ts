@@ -74,6 +74,12 @@ export class GameScene extends Phaser.Scene {
     // Setup weapon system (now uses gem system for stats)
     this.weapon = new Weapon(this, this.player, this.projectiles, this.enemies, this.gemSystem);
 
+    // Register callback for AOE kills (blast attacks)
+    this.weapon.onAoeKill((enemy) => {
+      this.spawnExpShard(enemy.x, enemy.y);
+      this.gameInfoUI.addKill();
+    });
+
     // Setup collisions
     this.setupCollisions();
 

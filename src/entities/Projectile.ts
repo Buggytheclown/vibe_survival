@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Player } from './Player';
 import { Enemy } from './Enemy';
 import { GemSystem } from '../systems/GemSystem';
+import { AoeAttackGem, ProjectileAttackGem } from '../systems/gems/AttackGem';
 
 export class Projectile extends Phaser.Physics.Arcade.Sprite {
   speed: number;
@@ -13,7 +14,7 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   pierceCount: number;
   hitEnemies: Set<Enemy>;
   textureKey: string;
-  
+
   static readonly BOUNCE_RANGE = 250; // Max distance to bounce to next enemy
   static readonly BOUNCE_SPEED_MULTIPLIER = 1.15; // Speed boost per bounce
   static readonly FORK_ANGLE = Math.PI / 6; // 30 degrees fork spread
@@ -109,22 +110,22 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   bounceToEnemy(enemy: Enemy): void {
     this.hitEnemies.add(enemy);
     this.bounceCount--;
-    
+
     // Increase speed with each bounce
     this.speed *= Projectile.BOUNCE_SPEED_MULTIPLIER;
-    
+
     // Calculate angle to enemy with slight prediction
     const enemyVelX = (enemy.body as Phaser.Physics.Arcade.Body)?.velocity?.x || 0;
     const enemyVelY = (enemy.body as Phaser.Physics.Arcade.Body)?.velocity?.y || 0;
     const distToEnemy = Phaser.Math.Distance.Between(this.x, this.y, enemy.x, enemy.y);
     const timeToReach = distToEnemy / this.speed;
-    
+
     // Predict where enemy will be
     const predictedX = enemy.x + enemyVelX * timeToReach * 0.5;
     const predictedY = enemy.y + enemyVelY * timeToReach * 0.5;
-    
+
     const angle = Phaser.Math.Angle.Between(this.x, this.y, predictedX, predictedY);
-    
+
     this.setVelocity(
       Math.cos(angle) * this.speed,
       Math.sin(angle) * this.speed
@@ -141,6 +142,7 @@ export class Weapon {
   gemSystem: GemSystem;
   fireTimer: Phaser.Time.TimerEvent;
   private currentFireRate: number;
+  private onAoeKillCallbacks: ((enemy: Enemy) => void)[] = [];
 
   constructor(
     scene: Phaser.Scene,
@@ -171,6 +173,11 @@ export class Weapon {
     this.gemSystem.onGemChange(() => this.updateFireRate());
   }
 
+  /** Register callback for when an enemy is killed by AOE attack */
+  onAoeKill(callback: (enemy: Enemy) => void): void {
+    this.onAoeKillCallbacks.push(callback);
+  }
+
   private updateFireRate(): void {
     const stats = this.gemSystem.getComputedStats();
     if (stats.fireRate !== this.currentFireRate) {
@@ -191,9 +198,29 @@ export class Weapon {
     // Get current stats from gem system
     const stats = this.gemSystem.getComputedStats();
     const attackGem = this.gemSystem.getAttackGem();
-    
+
     if (!attackGem) return;
 
+    // Handle AOE attack
+    if (attackGem instanceof AoeAttackGem) {
+      this.fireBlast(attackGem, stats.damage);
+      return;
+    }
+
+    // Handle projectile attacks
+    if (attackGem instanceof ProjectileAttackGem) {
+      this.fireProjectiles(attackGem, stats);
+      return;
+    }
+
+    // Unknown attack gem type
+    throw new Error('Invalid attack gem type');
+  }
+
+  private fireProjectiles(
+    projectileGem: ProjectileAttackGem,
+    stats: ReturnType<GemSystem['getComputedStats']>
+  ): void {
     const nearestEnemy = Projectile.findNearestEnemy(this.player, this.enemyGroup);
 
     if (nearestEnemy) {
@@ -216,8 +243,8 @@ export class Weapon {
             this.scene,
             this.player.x,
             this.player.y,
-            attackGem.getProjectileTextureKey(),
-            stats.projectileSpeed
+            projectileGem.getTextureKey(),
+            projectileGem.getProjectileSpeed()
           );
           projectile.damage = stats.damage;
           projectile.bounceCount = stats.bounceCount;
@@ -228,5 +255,49 @@ export class Weapon {
         }
       }
     }
+  }
+
+  private fireBlast(aoeGem: AoeAttackGem, damage: number): void {
+    const radius = aoeGem.getRadius();
+    const playerX = this.player.x;
+    const playerY = this.player.y;
+
+    // Create visual blast effect
+    this.createBlastEffect(playerX, playerY, radius);
+
+    // Find and damage all enemies within radius
+    this.enemyGroup.getChildren().forEach((obj) => {
+      const enemy = obj as Enemy;
+      if (!enemy.active) return;
+
+      const dist = Phaser.Math.Distance.Between(playerX, playerY, enemy.x, enemy.y);
+
+      if (dist <= radius) {
+        const killed = enemy.takeDamage(damage);
+        if (killed) {
+          // Notify listeners about the kill
+          this.onAoeKillCallbacks.forEach(cb => cb(enemy));
+        }
+      }
+    });
+  }
+
+  private createBlastEffect(x: number, y: number, radius: number): void {
+    // Create expanding circle effect
+    const circle = this.scene.add.circle(x, y, 0, 0x331100, 0.3);
+    circle.setStrokeStyle(2, 0x663300, 0.5);
+    circle.setDepth(7);
+
+    // Animate the blast expanding
+    this.scene.tweens.add({
+      targets: circle,
+      radius: radius,
+      alpha: 0,
+      duration: 300,
+      ease: 'Power2',
+      onComplete: () => {
+        circle.destroy();
+      }
+    });
   }
 }

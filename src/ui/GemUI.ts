@@ -148,7 +148,7 @@ export class GemUI {
 
     const type = this.currentModalType;
     const slotIndex = this.currentSlotIndex;
-    const gems = type === 'attack' ? this.gemSystem.getAvailableAttackGems() : this.gemSystem.getAvailableSupportGems();
+    const gems = type === 'attack' ? this.gemSystem.getAvailableAttackGems() : this.gemSystem.getCompatibleSupportGems();
     const totalPages = Math.ceil(gems.length / this.GEMS_PER_PAGE);
     const showPagination = totalPages > 1;
 

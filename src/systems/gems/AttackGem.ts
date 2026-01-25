@@ -5,9 +5,9 @@ export interface AttackGemBaseStats {
   damage: number;
   fireRate: number;
   range: number;
-  projectileSpeed: number;
 }
 
+/** Base class for all attack gems */
 export abstract class AttackGem extends BaseGem {
   readonly baseStats: AttackGemBaseStats;
 
@@ -15,9 +15,10 @@ export abstract class AttackGem extends BaseGem {
     id: string,
     name: string,
     icon: string,
-    baseStats: AttackGemBaseStats
+    baseStats: AttackGemBaseStats,
+    tags: string[] = []
   ) {
-    super(id, name, icon, 'attack');
+    super(id, name, icon, 'attack', tags);
     this.baseStats = baseStats;
   }
 
@@ -37,20 +38,43 @@ export abstract class AttackGem extends BaseGem {
     return this.baseStats.range;
   }
 
+  /** Create the visual texture */
+  abstract createTexture(scene: Phaser.Scene): void;
+
+  /** Get the texture key */
+  abstract getTextureKey(): string;
+}
+
+// ============================================
+// Projectile Attack Gems
+// ============================================
+
+export interface ProjectileGemStats extends AttackGemBaseStats {
+  projectileSpeed: number;
+}
+
+/** Base class for projectile-based attack gems */
+export abstract class ProjectileAttackGem extends AttackGem {
+  declare readonly baseStats: ProjectileGemStats;
+
+  constructor(
+    id: string,
+    name: string,
+    icon: string,
+    baseStats: ProjectileGemStats,
+    tags: string[] = []
+  ) {
+    super(id, name, icon, baseStats, ['projectile', ...tags]);
+  }
+
   /** Get projectile speed */
   getProjectileSpeed(): number {
     return this.baseStats.projectileSpeed;
   }
-
-  /** Create the projectile texture - override for custom projectiles */
-  abstract createProjectileTexture(scene: Phaser.Scene): void;
-
-  /** Get the texture key for projectiles */
-  abstract getProjectileTextureKey(): string;
 }
 
 /** Arrow Attack Gem - fires arrow projectiles */
-export class ArrowAttackGem extends AttackGem {
+export class ArrowAttackGem extends ProjectileAttackGem {
   private static textureCreated = false;
 
   constructor() {
@@ -66,7 +90,7 @@ export class ArrowAttackGem extends AttackGem {
     return `Fires arrows at enemies. Damage: ${this.getDamage()}`;
   }
 
-  createProjectileTexture(scene: Phaser.Scene): void {
+  createTexture(scene: Phaser.Scene): void {
     if (ArrowAttackGem.textureCreated || scene.textures.exists('projectile-arrow')) {
       return;
     }
@@ -92,7 +116,57 @@ export class ArrowAttackGem extends AttackGem {
     ArrowAttackGem.textureCreated = true;
   }
 
-  getProjectileTextureKey(): string {
+  getTextureKey(): string {
     return 'projectile-arrow';
+  }
+}
+
+// ============================================
+// AOE Attack Gems
+// ============================================
+
+export interface AoeGemStats extends AttackGemBaseStats {
+  radius: number;
+}
+
+/** Base class for AOE-based attack gems */
+export abstract class AoeAttackGem extends AttackGem {
+  declare readonly baseStats: AoeGemStats;
+
+  constructor(
+    id: string,
+    name: string,
+    icon: string,
+    baseStats: AoeGemStats,
+    tags: string[] = []
+  ) {
+    super(id, name, icon, baseStats, ['aoe', ...tags]);
+  }
+
+  /** Get the AOE radius */
+  getRadius(): number {
+    return this.baseStats.radius;
+  }
+}
+
+/** Blast Attack Gem - AOE explosion around the player */
+export class BlastAttackGem extends AoeAttackGem {
+  constructor() {
+    super('blast', 'Blast', '💥', {
+      damage: 1,
+      fireRate: 2000,
+      range: 1000,
+      radius: 100
+    });
+  }
+
+  getDescription(): string {
+    return `Explodes around player. Damage: ${this.getDamage()}, Radius: ${this.getRadius()}px`;
+  }
+
+  createTexture(scene: Phaser.Scene): void { }
+
+  getTextureKey(): string {
+    return 'projectile-blast';
   }
 }

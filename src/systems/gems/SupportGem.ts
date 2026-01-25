@@ -11,8 +11,8 @@ export interface SupportGemBonus {
 }
 
 export abstract class SupportGem extends BaseGem {
-  constructor(id: string, name: string, icon: string) {
-    super(id, name, icon, 'support');
+  constructor(id: string, name: string, icon: string, tags: string[] = []) {
+    super(id, name, icon, 'support', tags);
   }
 
   /** Get the bonus this support gem provides at current level */
@@ -22,18 +22,21 @@ export abstract class SupportGem extends BaseGem {
 /** Lesser Multiple Projectiles - adds additional projectiles */
 export class LesserMultipleProjectilesGem extends SupportGem {
   constructor() {
-    super('lmp', 'Lesser Multiple Projectiles', '🌟');
+    super('lmp', 'Lesser Multiple Projectiles', '🌟', ['projectile']);
   }
 
   getDescription(): string {
-    const bonus = this.getBonus().projectileCount || 0;
-    return `+${bonus} projectiles`;
+    const bonus = this.getBonus();
+    const damagePercent = Math.round((1 - (bonus.damageMultiplier || 1)) * 100);
+    return `+${bonus.projectileCount} projectiles, ${damagePercent}% less damage`;
   }
 
   getBonus(): SupportGemBonus {
-    // +2 projectiles base, +1 per additional level
+    // +2 projectiles always, 15% less damage (+1% per 2 levels)
+    const damageReduction = 0.15 - Math.floor((this.level - 1) / 2) * 0.01;
     return {
-      projectileCount: 1 + this.level
+      projectileCount: 2,
+      damageMultiplier: 1 - Math.max(0, damageReduction)
     };
   }
 }
@@ -41,18 +44,21 @@ export class LesserMultipleProjectilesGem extends SupportGem {
 /** Greater Multiple Projectiles - adds more projectiles than LMP */
 export class GreaterMultipleProjectilesGem extends SupportGem {
   constructor() {
-    super('gmp', 'Greater Multiple Projectiles', '💫');
+    super('gmp', 'Greater Multiple Projectiles', '💫', ['projectile']);
   }
 
   getDescription(): string {
-    const bonus = this.getBonus().projectileCount || 0;
-    return `+${bonus} projectiles`;
+    const bonus = this.getBonus();
+    const damagePercent = Math.round((1 - (bonus.damageMultiplier || 1)) * 100);
+    return `+${bonus.projectileCount} projectiles, ${damagePercent}% less damage`;
   }
 
   getBonus(): SupportGemBonus {
-    // +4 projectiles base, +2 per additional level
+    // +4 projectiles always, 35% less damage (+1% per 2 levels)
+    const damageReduction = 0.35 - Math.floor((this.level - 1) / 2) * 0.01;
     return {
-      projectileCount: 2 + (this.level * 2)
+      projectileCount: 4,
+      damageMultiplier: 1 - Math.max(0, damageReduction)
     };
   }
 }
@@ -60,37 +66,43 @@ export class GreaterMultipleProjectilesGem extends SupportGem {
 /** Chain - projectiles chain to additional enemies */
 export class ChainGem extends SupportGem {
   constructor() {
-    super('chain', 'Chain', '🔗');
+    super('chain', 'Chain', '🔗', ['projectile']);
   }
 
   getDescription(): string {
-    const bonus = this.getBonus().bounceCount || 0;
-    return `Chains to ${bonus} enemies`;
+    const bonus = this.getBonus();
+    const damagePercent = Math.round((1 - (bonus.damageMultiplier || 1)) * 100);
+    return `Chains +${bonus.bounceCount} times, ${damagePercent}% less damage`;
   }
 
   getBonus(): SupportGemBonus {
-    // +1 chain per level
+    // +2 chains always, 30% less damage (+1% per 1 level)
+    const damageReduction = 0.30 - (this.level - 1) * 0.01;
     return {
-      bounceCount: this.level
+      bounceCount: 2,
+      damageMultiplier: 1 - Math.max(0, damageReduction)
     };
   }
 }
 
-/** Fork - projectiles split into 2 on hit */
+/** Fork - projectiles split into 2 on first hit */
 export class ForkGem extends SupportGem {
   constructor() {
-    super('fork', 'Fork', '🔱');
+    super('fork', 'Fork', '🔱', ['projectile']);
   }
 
   getDescription(): string {
-    const bonus = this.getBonus().forkCount || 0;
-    return `Forks ${bonus} time${bonus > 1 ? 's' : ''}`;
+    const bonus = this.getBonus();
+    const damagePercent = Math.round((1 - (bonus.damageMultiplier || 1)) * 100);
+    return `Forks into 2 on first hit, ${damagePercent}% less damage`;
   }
 
   getBonus(): SupportGemBonus {
-    // +1 fork per level
+    // Forks into 2 projectiles on first hit, 10% less damage (+1% per 1 level)
+    const damageReduction = 0.10 - (this.level - 1) * 0.01;
     return {
-      forkCount: this.level
+      forkCount: 1,
+      damageMultiplier: 1 - Math.max(0, damageReduction)
     };
   }
 }
@@ -98,18 +110,22 @@ export class ForkGem extends SupportGem {
 /** Pierce - projectiles pass through enemies */
 export class PierceGem extends SupportGem {
   constructor() {
-    super('pierce', 'Pierce', '➡️');
+    super('pierce', 'Pierce', '➡️', ['projectile']);
   }
 
   getDescription(): string {
-    const bonus = this.getBonus().pierceCount || 0;
-    return `Pierces ${bonus} enem${bonus > 1 ? 'ies' : 'y'}`;
+    const bonus = this.getBonus();
+    const damagePercent = Math.round(((bonus.damageMultiplier || 1) - 1) * 100);
+    return `Pierces ${bonus.pierceCount} targets, +${damagePercent}% damage`;
   }
 
   getBonus(): SupportGemBonus {
-    // +1 pierce per level
+    // +2 pierce base (+1 per 8 levels), 0% more damage (+1% per 1 level)
+    const additionalPierce = Math.floor((this.level - 1) / 8);
+    const damageBonus = (this.level - 1) * 0.01;
     return {
-      pierceCount: this.level
+      pierceCount: 2 + additionalPierce,
+      damageMultiplier: 1 + damageBonus
     };
   }
 }
@@ -117,7 +133,7 @@ export class PierceGem extends SupportGem {
 /** Attack Speed Up - increases fire rate */
 export class AspdUpGem extends SupportGem {
   constructor() {
-    super('aspd_up', 'Attack Speed', '🔥');
+    super('aspd_up', 'Attack Speed', '🔥', ['projectile']);
   }
 
   getDescription(): string {

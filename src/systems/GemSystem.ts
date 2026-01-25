@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BaseGem } from './gems/Gem';
-import { AttackGem, ArrowAttackGem } from './gems/AttackGem';
+import { AttackGem, ArrowAttackGem, BlastAttackGem, ProjectileAttackGem } from './gems/AttackGem';
 import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem } from './gems/SupportGem';
 
 export interface ComputedGemStats {
@@ -57,7 +57,8 @@ export class GemSystem {
   private initializeGems(): void {
     // Attack gems
     this.availableAttackGems = [
-      new ArrowAttackGem()
+      new ArrowAttackGem(),
+      new BlastAttackGem()
     ];
 
     // Support gems
@@ -70,21 +71,35 @@ export class GemSystem {
       new AspdUpGem()
     ];
 
-    // Create projectile textures for all attack gems
+    // Create textures for all attack gems
     this.availableAttackGems.forEach(gem => {
-      gem.createProjectileTexture(this.scene);
+      gem.createTexture(this.scene);
     });
   }
 
   // Gem equipment methods
   equipAttackGem(gem: AttackGem): void {
     this.socket.attackGem = gem;
-    gem.createProjectileTexture(this.scene);
+    gem.createTexture(this.scene);
+    
+    // Unequip support gems that are incompatible with the new attack gem
+    for (let i = 0; i < this.socket.supportGems.length; i++) {
+      const supportGem = this.socket.supportGems[i];
+      if (supportGem && !this.canLinkGems(gem, supportGem)) {
+        this.socket.supportGems[i] = null;
+      }
+    }
+    
     this.notifyGemChange();
   }
 
   equipSupportGem(gem: SupportGem, slotIndex: number): void {
     if (slotIndex < 0 || slotIndex >= 3) return;
+    
+    // Check if support gem is compatible with current attack gem
+    if (!this.canLinkGems(this.socket.attackGem, gem)) {
+      return;
+    }
     
     // Remove gem from any other slot first
     for (let i = 0; i < this.socket.supportGems.length; i++) {
@@ -141,7 +156,9 @@ export class GemSystem {
     let damage = attackGem.getDamage();
     let fireRate = attackGem.getFireRate();
     let range = attackGem.getRange();
-    const projectileSpeed = attackGem.getProjectileSpeed();
+    const projectileSpeed = attackGem instanceof ProjectileAttackGem 
+      ? attackGem.getProjectileSpeed() 
+      : 0;
     let projectileCount = 1;
     let bounceCount = 0;
     let forkCount = 0;
@@ -217,6 +234,26 @@ export class GemSystem {
       this.socket.supportGems.filter(g => g !== null).map(g => g!.id)
     );
     return this.availableSupportGems.filter(gem => !equippedIds.has(gem.id));
+  }
+
+  // Check if an attack gem and support gem can be linked (share at least one tag)
+  canLinkGems(attackGem: AttackGem | null, supportGem: SupportGem): boolean {
+    if (!attackGem) return false;
+    return attackGem.hasMatchingTag(supportGem);
+  }
+
+  // Get support gems compatible with the current attack gem
+  getCompatibleSupportGems(attackGem: AttackGem | null = this.socket.attackGem): SupportGem[] {
+    if (!attackGem) return [];
+    return this.availableSupportGems.filter(gem => this.canLinkGems(attackGem, gem));
+  }
+
+  // Get unequipped support gems that are compatible with current attack gem
+  getUnequippedCompatibleSupportGems(): SupportGem[] {
+    const equippedIds = new Set(
+      this.socket.supportGems.filter(g => g !== null).map(g => g!.id)
+    );
+    return this.getCompatibleSupportGems().filter(gem => !equippedIds.has(gem.id));
   }
 
   // Event handling
