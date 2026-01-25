@@ -9,6 +9,12 @@ export interface SupportGemBonus {
   damageMultiplier?: number;
   rangeMultiplier?: number;
   radiusMultiplier?: number;
+  // Poison support
+  poisonConversion?: boolean;        // Convert all damage to DOT
+  poisonDuration?: number;           // Base poison duration in ms
+  poisonDamageMultiplier?: number;   // Total damage multiplier (e.g., 2.0 = 200% of hit damage)
+  // Duration support
+  durationMultiplier?: number;   // Multiplier for duration effects
 }
 
 export abstract class SupportGem extends BaseGem {
@@ -18,6 +24,11 @@ export abstract class SupportGem extends BaseGem {
 
   /** Get the bonus this support gem provides at current level */
   abstract getBonus(): SupportGemBonus;
+
+  /** Get tags this gem adds to the linked attack when equipped */
+  getAddedTags(): string[] {
+    return [];
+  }
 }
 
 /** Lesser Multiple Projectiles - adds additional projectiles */
@@ -165,6 +176,63 @@ export class IncreasedAreaGem extends SupportGem {
     const radiusIncrease = 0.30 + (this.level - 1) * 0.01;
     return {
       radiusMultiplier: 1 + radiusIncrease
+    };
+  }
+}
+
+/** Poison - converts damage to DOT, stacks transfer on enemy death */
+export class PoisonGem extends SupportGem {
+  constructor() {
+    // Works with all attack types
+    super('poison', 'Poison', '☠️', ['projectile', 'aoe']);
+  }
+
+  getDescription(): string {
+    const duration = this.getDuration() / 1000;
+    const totalDamage = Math.round(this.getPoisonDamageMultiplier() * 100);
+    return `Deals ${totalDamage}% damage as poison over ${duration}s. Stacks transfer on kill.`;
+  }
+
+  /** Get base poison duration in ms */
+  getDuration(): number {
+    return 5000;
+  }
+
+  /** Get poison total damage multiplier (200% base + 5% per level) */
+  getPoisonDamageMultiplier(): number {
+    return 2.0 + (this.level - 1) * 0.05;
+  }
+
+  /** Adds poison and duration tags to the linked attack */
+  override getAddedTags(): string[] {
+    return ['poison', 'duration'];
+  }
+
+  getBonus(): SupportGemBonus {
+    return {
+      poisonConversion: true,
+      poisonDuration: this.getDuration(),
+      poisonDamageMultiplier: this.getPoisonDamageMultiplier()
+    };
+  }
+}
+
+/** Increased Duration - increases duration of effects */
+export class IncreasedDurationGem extends SupportGem {
+  constructor() {
+    super('inc_duration', 'Increased Duration', '⏱️', ['duration']);
+  }
+
+  getDescription(): string {
+    const bonus = this.getBonus().durationMultiplier || 1;
+    return `+${Math.round((bonus - 1) * 100)}% effect duration`;
+  }
+
+  getBonus(): SupportGemBonus {
+    // +30% increased duration, +2% per level
+    const durationIncrease = 0.30 + (this.level - 1) * 0.01;
+    return {
+      durationMultiplier: 1 + durationIncrease
     };
   }
 }

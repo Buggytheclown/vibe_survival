@@ -80,6 +80,12 @@ export class GameScene extends Phaser.Scene {
       this.gameInfoUI.addKill();
     });
 
+    // Register callback for poison DOT kills
+    this.enemySpawner.onPoisonDeath((enemy) => {
+      this.spawnExpShard(enemy.x, enemy.y);
+      this.gameInfoUI.addKill();
+    });
+
     // Setup collisions
     this.setupCollisions();
 
@@ -148,8 +154,8 @@ export class GameScene extends Phaser.Scene {
     // Mark this enemy as hit
     projectile.hitEnemies.add(enemy);
     
-    const damage = projectile.damage || 1;
-    const killed = enemy.takeDamage(damage);
+    // Apply damage (or poison if enabled)
+    const killed = projectile.applyDamageToEnemy(enemy);
     
     if (killed) {
       this.spawnExpShard(enemy.x, enemy.y);
@@ -210,6 +216,12 @@ export class GameScene extends Phaser.Scene {
       forkedProjectile.bounceCount = parentProjectile.bounceCount;
       forkedProjectile.forkCount = parentProjectile.forkCount - 1;
       forkedProjectile.pierceCount = parentProjectile.pierceCount;
+      // Inherit poison settings
+      forkedProjectile.poisonEnabled = parentProjectile.poisonEnabled;
+      forkedProjectile.poisonDuration = parentProjectile.poisonDuration;
+      forkedProjectile.poisonBaseDuration = parentProjectile.poisonBaseDuration;
+      forkedProjectile.poisonDamageMultiplier = parentProjectile.poisonDamageMultiplier;
+      forkedProjectile.sourceRange = parentProjectile.sourceRange;
       
       // Copy hit enemies so forked projectiles don't hit the same enemy
       parentProjectile.hitEnemies.forEach(e => forkedProjectile.hitEnemies.add(e));
@@ -318,11 +330,14 @@ export class GameScene extends Phaser.Scene {
       this.playerStatsUI.update();
     }
 
+    // Get delta time for DOT processing
+    const delta = this.game.loop.delta;
+
     // Update all enemies (pass camp so they avoid it)
     this.enemies.getChildren().forEach((gameObject) => {
       const enemy = gameObject as Enemy;
       if (enemy.active) {
-        enemy.update(this.player, this.camp);
+        enemy.update(this.player, this.camp, delta);
       }
     });
 

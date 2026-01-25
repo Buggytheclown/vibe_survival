@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BaseGem } from './gems/Gem';
 import { AttackGem, ArrowAttackGem, BlastAttackGem, ProjectileAttackGem, AoeAttackGem } from './gems/AttackGem';
-import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem } from './gems/SupportGem';
+import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem, PoisonGem, IncreasedDurationGem } from './gems/SupportGem';
 
 export interface ComputedGemStats {
   damage: number;
@@ -13,6 +13,11 @@ export interface ComputedGemStats {
   bounceCount: number;
   forkCount: number;
   pierceCount: number;
+  // Poison stats
+  poisonEnabled: boolean;
+  poisonDuration: number;           // Final duration (after duration multipliers)
+  poisonBaseDuration: number;       // Base duration (before duration multipliers)
+  poisonDamageMultiplier: number;   // Total damage = hit damage * this multiplier
 }
 
 export class GemSocket {
@@ -70,7 +75,9 @@ export class GemSystem {
       new ForkGem(),
       new PierceGem(),
       new AspdUpGem(),
-      new IncreasedAreaGem()
+      new IncreasedAreaGem(),
+      new PoisonGem(),
+      new IncreasedDurationGem()
     ];
 
     // Create textures for all attack gems
@@ -151,7 +158,11 @@ export class GemSystem {
         projectileCount: 1,
         bounceCount: 0,
         forkCount: 0,
-        pierceCount: 0
+        pierceCount: 0,
+        poisonEnabled: false,
+        poisonDuration: 0,
+        poisonBaseDuration: 0,
+        poisonDamageMultiplier: 1
       };
     }
 
@@ -170,6 +181,10 @@ export class GemSystem {
     let forkCount = 0;
     let pierceCount = 0;
     let totalAspdBonus = 0;
+    let poisonEnabled = false;
+    let poisonBaseDuration = 0;
+    let poisonDamageMultiplier = 1;
+    let durationMultiplier = 1;
 
     // Apply support gem bonuses
     this.socket.supportGems.forEach(supportGem => {
@@ -201,12 +216,25 @@ export class GemSystem {
       if (bonus.radiusMultiplier) {
         radius = Math.floor(radius * bonus.radiusMultiplier);
       }
+      if (bonus.poisonConversion) {
+        poisonEnabled = true;
+        poisonBaseDuration = bonus.poisonDuration || 0;
+        poisonDamageMultiplier = bonus.poisonDamageMultiplier || 1;
+      }
+      if (bonus.durationMultiplier) {
+        durationMultiplier *= bonus.durationMultiplier;
+      }
     });
 
     // Apply attack speed bonus
     if (totalAspdBonus > 0) {
       fireRate = Math.max(100, fireRate / (1 + totalAspdBonus));
     }
+
+    // Apply duration multiplier to poison duration (but keep base for DPS calculation)
+    const poisonDuration = poisonEnabled 
+      ? Math.floor(poisonBaseDuration * durationMultiplier) 
+      : 0;
 
     return {
       damage,
@@ -217,7 +245,11 @@ export class GemSystem {
       projectileCount,
       bounceCount,
       forkCount,
-      pierceCount
+      pierceCount,
+      poisonEnabled,
+      poisonDuration,
+      poisonBaseDuration,
+      poisonDamageMultiplier
     };
   }
 
@@ -246,10 +278,33 @@ export class GemSystem {
     return this.availableSupportGems.filter(gem => !equippedIds.has(gem.id));
   }
 
+  /** Get all effective tags (attack gem tags + added tags from equipped support gems) */
+  getEffectiveTags(): string[] {
+    const attackGem = this.socket.attackGem;
+    if (!attackGem) return [];
+
+    const tags = new Set(attackGem.tags);
+    
+    // Add tags from equipped support gems
+    this.socket.supportGems.forEach(supportGem => {
+      if (supportGem) {
+        supportGem.getAddedTags().forEach(tag => tags.add(tag));
+      }
+    });
+
+    return Array.from(tags);
+  }
+
   // Check if an attack gem and support gem can be linked (share at least one tag)
+  // Also considers tags added by already-equipped support gems
   canLinkGems(attackGem: AttackGem | null, supportGem: SupportGem): boolean {
     if (!attackGem) return false;
-    return attackGem.hasMatchingTag(supportGem);
+    
+    // Get effective tags (attack gem + added tags from equipped support gems)
+    const effectiveTags = this.getEffectiveTags();
+    
+    // Check if support gem shares any tag with effective tags
+    return supportGem.tags.some(tag => effectiveTags.includes(tag));
   }
 
   // Get support gems compatible with the current attack gem

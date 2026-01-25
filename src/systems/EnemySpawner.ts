@@ -11,6 +11,9 @@ export class EnemySpawner {
   // Manual timing (no TimerEvent needed)
   private lastSpawnTime: number = 0;
   private stopped: boolean = false;
+  
+  // Callback for when enemy dies from poison
+  private onPoisonDeathCallback: ((enemy: Enemy) => void) | null = null;
 
   // Distance-based spawning parameters
   private baseSpawnInterval: number = 2000; // Slow spawn when close to camp
@@ -90,6 +93,11 @@ export class EnemySpawner {
     this.stopped = true;
   }
 
+  /** Set callback for when an enemy dies from poison DOT */
+  onPoisonDeath(callback: (enemy: Enemy) => void): void {
+    this.onPoisonDeathCallback = callback;
+  }
+
   // Spawn a group of enemies
   private spawnEnemyGroup(): void {
     const player = this.scene.player;
@@ -160,6 +168,13 @@ export class EnemySpawner {
       }
 
       const enemy = new Enemy(this.scene, enemyX, enemyY);
+      
+      // Set up poison system references
+      enemy.setEnemyGroup(this.enemyGroup);
+      if (this.onPoisonDeathCallback) {
+        enemy.onPoisonDeath(this.onPoisonDeathCallback);
+      }
+      
       this.enemyGroup.add(enemy);
     }
   }

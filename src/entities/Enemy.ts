@@ -4,6 +4,14 @@ import { Camp } from './Camp';
 
 type AnimationState = 'idle' | 'move' | 'hurt' | 'die';
 
+/** Represents a single poison stack on an enemy */
+export interface PoisonStack {
+  damagePerSecond: number;  // Damage dealt per second (constant, not affected by duration)
+  duration: number;         // Total duration in ms
+  elapsed: number;          // Time elapsed in ms
+  sourceRange: number;      // Range for transfer on death
+}
+
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private static animationsCreated: boolean = false;
 
@@ -25,6 +33,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private animState: AnimationState = 'idle';
   private isHurt: boolean = false;
   private isDying: boolean = false;
+
+  // Poison system
+  private poisonStacks: PoisonStack[] = [];
+  private poisonTint: boolean = false;
+  private poisonIcon!: Phaser.GameObjects.Text;
+  private enemyGroup: Phaser.Physics.Arcade.Group | null = null;
+  private onPoisonDeathCallback: ((enemy: Enemy) => void) | null = null;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'slime');
@@ -132,8 +147,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  update(player: Player, camp?: Camp): void {
+  update(player: Player, camp?: Camp, delta?: number): void {
     if (!player || !this.active || this.isDying) return;
+
+    // Process poison DOT
+    if (delta) {
+      this.processPoisonDamage(delta);
+    }
 
     // Calculate direction toward player
     const angle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
@@ -213,6 +233,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.updateHealthBar();
 
     if (this.health <= 0) {
+      // Transfer poison before dying
+      this.transferPoisonOnDeath();
       // Play death animation
       this.setAnimState('die');
       this.setVelocity(0, 0);
@@ -220,10 +242,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     } else {
       // Play hurt animation
       this.setAnimState('hurt');
-      // Flash tint effect
+      // Flash tint effect (but restore poison tint after)
       this.setTint(0xffffff);
       this.scene.time.delayedCall(100, () => {
-        if (this.active) this.clearTint();
+        if (this.active) {
+          if (this.poisonTint) {
+            this.setTint(0x88ff88);
+          } else {
+            this.clearTint();
+          }
+        }
       });
     }
     return false;
@@ -232,7 +260,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private finishDeath(): void {
     if (this.hpBarBg) this.hpBarBg.destroy();
     if (this.hpBar) this.hpBar.destroy();
+    if (this.poisonIcon) this.poisonIcon.destroy();
     this.destroy();
+  }
+
+  /** Check if enemy is currently dying */
+  getIsDying(): boolean {
+    return this.isDying;
   }
 
   destroyEnemy(): void {
@@ -240,6 +274,164 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (!this.isDying) {
       this.setAnimState('die');
       this.setVelocity(0, 0);
+    }
+  }
+
+  // ============================================
+  // Poison System
+  // ============================================
+
+  /** Set reference to enemy group for poison transfer on death */
+  setEnemyGroup(group: Phaser.Physics.Arcade.Group): void {
+    this.enemyGroup = group;
+  }
+
+  /** Set callback for when enemy dies from poison DOT */
+  onPoisonDeath(callback: (enemy: Enemy) => void): void {
+    this.onPoisonDeathCallback = callback;
+  }
+
+  /** Apply a new poison stack to this enemy */
+  /** Apply a new poison stack to this enemy
+   * @param damagePerSecond - Damage dealt per second (constant rate)
+   * @param duration - How long this poison lasts in ms
+   * @param sourceRange - Range for transfer on death
+   */
+  applyPoison(damagePerSecond: number, duration: number, sourceRange: number): void {
+    if (this.isDying) return;
+
+    this.poisonStacks.push({
+      damagePerSecond: damagePerSecond,
+      duration: duration,
+      elapsed: 0,
+      sourceRange: sourceRange
+    });
+
+    // Show poison visual effect
+    this.updatePoisonVisuals();
+  }
+
+  /** Get current poison stack count */
+  getPoisonStackCount(): number {
+    return this.poisonStacks.length;
+  }
+
+  /** Process poison DOT damage each frame */
+  processPoisonDamage(delta: number): void {
+    if (this.isDying || this.poisonStacks.length === 0) return;
+
+    let totalTickDamage = 0;
+
+    // Process each stack
+    for (const stack of this.poisonStacks) {
+      stack.elapsed += delta;
+      
+      // Calculate damage for this tick using constant DPS
+      // damagePerSecond is constant, delta is in ms
+      const damageThisTick = (stack.damagePerSecond / 1000) * delta;
+      totalTickDamage += damageThisTick;
+    }
+
+    // Remove expired stacks
+    this.poisonStacks = this.poisonStacks.filter(s => s.elapsed < s.duration);
+
+    // Apply accumulated damage
+    if (totalTickDamage > 0) {
+      this.takePoisonDamage(totalTickDamage);
+    }
+
+    // Update visuals
+    this.updatePoisonVisuals();
+  }
+
+  /** Take damage from poison (doesn't trigger hurt animation) */
+  private takePoisonDamage(amount: number): void {
+    if (this.isDying) return;
+
+    this.health -= amount;
+    this.updateHealthBar();
+
+    if (this.health <= 0) {
+      // Transfer poison before dying
+      this.transferPoisonOnDeath();
+      
+      // Notify poison death callback
+      if (this.onPoisonDeathCallback) {
+        this.onPoisonDeathCallback(this);
+      }
+
+      // Play death animation
+      this.setAnimState('die');
+      this.setVelocity(0, 0);
+    }
+  }
+
+  /** Transfer remaining poison stacks to nearest enemy on death */
+  private transferPoisonOnDeath(): void {
+    if (this.poisonStacks.length === 0 || !this.enemyGroup) return;
+
+    // Find max source range among stacks
+    const maxRange = Math.max(...this.poisonStacks.map(s => s.sourceRange));
+
+    // Find nearest enemy within range (excluding self)
+    const enemies = this.enemyGroup.getChildren() as Enemy[];
+    let nearestEnemy: Enemy | null = null;
+    let nearestDistance = Infinity;
+
+    for (const enemy of enemies) {
+      if (!enemy.active || enemy === this || enemy.getIsDying()) continue;
+
+      const distance = Phaser.Math.Distance.Between(this.x, this.y, enemy.x, enemy.y);
+      if (distance < nearestDistance && distance <= maxRange) {
+        nearestDistance = distance;
+        nearestEnemy = enemy;
+      }
+    }
+
+    // Transfer stacks if enemy found
+    if (nearestEnemy) {
+      for (const stack of this.poisonStacks) {
+        // Transfer remaining duration with same DPS
+        const remainingDuration = stack.duration - stack.elapsed;
+
+        if (remainingDuration > 0) {
+          // Same DPS, just remaining time
+          nearestEnemy.applyPoison(stack.damagePerSecond, remainingDuration, stack.sourceRange);
+        }
+      }
+    }
+    // If no enemy found, stacks are lost
+
+    // Clear our stacks
+    this.poisonStacks = [];
+  }
+
+  /** Update poison visual effects */
+  private updatePoisonVisuals(): void {
+    const isPoisoned = this.poisonStacks.length > 0;
+
+    // Toggle green tint
+    if (isPoisoned && !this.poisonTint) {
+      this.setTint(0x88ff88);
+      this.poisonTint = true;
+    } else if (!isPoisoned && this.poisonTint) {
+      this.clearTint();
+      this.poisonTint = false;
+    }
+
+    // Update poison icon
+    if (isPoisoned) {
+      if (!this.poisonIcon) {
+        this.poisonIcon = this.scene.add.text(0, 0, '☠️', {
+          fontSize: '10px'
+        });
+        this.poisonIcon.setDepth(8);
+      }
+      this.poisonIcon.setPosition(this.x + 12, this.y - 20);
+      this.poisonIcon.setText(`☠️${this.poisonStacks.length}`);
+      this.poisonIcon.setVisible(true);
+    } else if (this.poisonIcon) {
+      this.poisonIcon.setVisible(false);
     }
   }
 

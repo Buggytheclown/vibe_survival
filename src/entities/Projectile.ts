@@ -15,6 +15,13 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   hitEnemies: Set<Enemy>;
   textureKey: string;
 
+  // Poison support
+  poisonEnabled: boolean = false;
+  poisonDuration: number = 0;           // Final duration (with duration multipliers)
+  poisonBaseDuration: number = 0;       // Base duration (for DPS calculation)
+  poisonDamageMultiplier: number = 1;   // Total damage = hit damage * this
+  sourceRange: number = 0;
+
   static readonly BOUNCE_RANGE = 250; // Max distance to bounce to next enemy
   static readonly BOUNCE_SPEED_MULTIPLIER = 1.15; // Speed boost per bounce
   static readonly FORK_ANGLE = Math.PI / 6; // 30 degrees fork spread
@@ -40,6 +47,24 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     scene.time.delayedCall(this.lifespan, () => {
       if (this.active) this.destroy();
     });
+  }
+
+  /** Apply damage to enemy, respecting poison settings */
+  applyDamageToEnemy(enemy: Enemy): boolean {
+    if (this.poisonEnabled) {
+      // Calculate DPS based on base duration (not extended duration)
+      // This way, Increased Duration extends time but keeps same DPS = more total damage
+      const totalPoisonDamage = this.damage * this.poisonDamageMultiplier;
+      const baseDurationSeconds = this.poisonBaseDuration / 1000;
+      const damagePerSecond = totalPoisonDamage / baseDurationSeconds;
+      
+      // Apply poison with the calculated DPS and the extended duration
+      enemy.applyPoison(damagePerSecond, this.poisonDuration, this.sourceRange);
+      return false; // Poison doesn't immediately kill
+    } else {
+      // Direct damage
+      return enemy.takeDamage(this.damage);
+    }
   }
 
   fire(targetX: number, targetY: number): void {
@@ -250,6 +275,12 @@ export class Weapon {
           projectile.bounceCount = stats.bounceCount;
           projectile.forkCount = stats.forkCount;
           projectile.pierceCount = stats.pierceCount;
+          // Poison settings
+          projectile.poisonEnabled = stats.poisonEnabled;
+          projectile.poisonDuration = stats.poisonDuration;
+          projectile.poisonBaseDuration = stats.poisonBaseDuration;
+          projectile.poisonDamageMultiplier = stats.poisonDamageMultiplier;
+          projectile.sourceRange = stats.range;
           this.projectileGroup.add(projectile);
           projectile.fireAtAngle(angle);
         }
@@ -271,8 +302,23 @@ export class Weapon {
     const blastX = nearestEnemy.x;
     const blastY = nearestEnemy.y;
 
-    // Create visual blast effect
-    this.createBlastEffect(blastX, blastY, radius);
+    // Get poison stats
+    const stats = this.gemSystem.getComputedStats();
+    const poisonEnabled = stats.poisonEnabled;
+    const poisonDuration = stats.poisonDuration;
+    const poisonBaseDuration = stats.poisonBaseDuration;
+    const poisonDamageMultiplier = stats.poisonDamageMultiplier;
+
+    // Create visual blast effect (green tint if poison)
+    this.createBlastEffect(blastX, blastY, radius, poisonEnabled);
+
+    // Calculate poison DPS if enabled
+    let damagePerSecond = 0;
+    if (poisonEnabled && poisonBaseDuration > 0) {
+      const totalPoisonDamage = damage * poisonDamageMultiplier;
+      const baseDurationSeconds = poisonBaseDuration / 1000;
+      damagePerSecond = totalPoisonDamage / baseDurationSeconds;
+    }
 
     // Find and damage all enemies within radius of the blast
     this.enemyGroup.getChildren().forEach((obj) => {
@@ -282,19 +328,28 @@ export class Weapon {
       const dist = Phaser.Math.Distance.Between(blastX, blastY, enemy.x, enemy.y);
 
       if (dist <= radius) {
-        const killed = enemy.takeDamage(damage);
-        if (killed) {
-          // Notify listeners about the kill
-          this.onAoeKillCallbacks.forEach(cb => cb(enemy));
+        if (poisonEnabled) {
+          // Apply poison with calculated DPS
+          enemy.applyPoison(damagePerSecond, poisonDuration, range);
+        } else {
+          // Direct damage
+          const killed = enemy.takeDamage(damage);
+          if (killed) {
+            // Notify listeners about the kill
+            this.onAoeKillCallbacks.forEach(cb => cb(enemy));
+          }
         }
       }
     });
   }
 
-  private createBlastEffect(x: number, y: number, radius: number): void {
-    // Create expanding circle effect
-    const circle = this.scene.add.circle(x, y, 0, 0x331100, 0.3);
-    circle.setStrokeStyle(2, 0x663300, 0.5);
+  private createBlastEffect(x: number, y: number, radius: number, isPoison: boolean = false): void {
+    // Create expanding circle effect (green for poison, brown for normal)
+    const fillColor = isPoison ? 0x113311 : 0x331100;
+    const strokeColor = isPoison ? 0x33ff33 : 0x663300;
+    
+    const circle = this.scene.add.circle(x, y, 0, fillColor, 0.3);
+    circle.setStrokeStyle(2, strokeColor, 0.5);
     circle.setDepth(7);
 
     // Animate the blast expanding
