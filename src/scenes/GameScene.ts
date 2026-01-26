@@ -256,36 +256,37 @@ export class GameScene extends Phaser.Scene {
     this.spawnExpShard(deadEnemy.x, deadEnemy.y);
     this.gameInfoUI.addKill();
 
-    // Create orange explosion visual effect
+    // Create orange explosion visual effect immediately
     this.createIgniteExplosionEffect(x, y, radius);
 
-    // Deal damage and spread ignite to all enemies in radius
-    this.enemies.getChildren().forEach((gameObject) => {
-      const enemy = gameObject as Enemy;
-      if (!enemy.active || enemy.getIsDying()) return;
+    // Delay the actual damage/ignite spread to create chain reaction feel
+    this.time.delayedCall(150, () => {
+      // Deal damage and spread ignite to all enemies in radius
+      this.enemies.getChildren().forEach((gameObject) => {
+        const enemy = gameObject as Enemy;
+        if (!enemy.active || enemy.getIsDying()) return;
 
-      const dist = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
+        const dist = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
 
-      if (dist <= radius) {
-        // Deal explosion damage
-        if (damage > 0) {
-          const killed = enemy.takeDamage(damage);
-          if (killed) {
-            this.spawnExpShard(enemy.x, enemy.y);
-            this.gameInfoUI.addKill();
-          }
-        }
-
-        // Spread ignite to this enemy (if not already dead)
-        if (!enemy.getIsDying()) {
+        if (dist <= radius) {
+          // Apply ignite FIRST so if they die from explosion damage, they'll explode too
           enemy.applyIgnite(
             igniteStatus.damagePerSecond,
             igniteStatus.duration,
             igniteStatus.explosionRadius,
             igniteStatus.explosionDamagePercent
           );
+
+          // Deal explosion damage
+          if (damage > 0) {
+            const killed = enemy.takeDamage(damage);
+            if (killed) {
+              this.spawnExpShard(enemy.x, enemy.y);
+              this.gameInfoUI.addKill();
+            }
+          }
         }
-      }
+      });
     });
   }
 

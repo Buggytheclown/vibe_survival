@@ -155,7 +155,7 @@ export class PierceGem extends SupportGem {
 /** Attack Speed Up - increases fire rate */
 export class AspdUpGem extends SupportGem {
   constructor() {
-    super('aspd_up', 'Attack Speed', '🔥', ['projectile', 'aoe']);
+    super('aspd_up', 'Attack Speed', '🚀', ['projectile', 'aoe']);
   }
 
   getDescription(): string {
@@ -198,9 +198,7 @@ export class PoisonGem extends SupportGem {
   }
 
   getDescription(): string {
-    const duration = this.getDuration() / 1000;
-    const totalDamage = Math.round(this.getPoisonDamageMultiplier() * 100);
-    return `Deals ${totalDamage}% damage as poison over ${duration}s. Stacks transfer on kill.`;
+    return `Poison. Stacks transfer on kill.`;
   }
 
   /** Get base poison duration in ms */
@@ -254,10 +252,7 @@ export class IgniteGem extends SupportGem {
   }
 
   getDescription(): string {
-    const duration = this.getDuration() / 1000;
-    const totalDamage = Math.round(this.getIgniteDamageMultiplier() * 100);
-    const explosionRadius = this.getExplosionRadius();
-    return `Ignites for ${totalDamage}% damage over ${duration}s. On death: explodes (${explosionRadius} radius), spreading ignite.`;
+    return `Ignites. On death: explodes.`;
   }
 
   /** Get base ignite duration in ms */
