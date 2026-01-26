@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BaseGem } from './gems/Gem';
 import { AttackGem, ArrowAttackGem, BlastAttackGem, AuraAttackGem, ProjectileAttackGem, AoeAttackGem } from './gems/AttackGem';
-import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem, PoisonGem, IncreasedDurationGem } from './gems/SupportGem';
+import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem, PoisonGem, IncreasedDurationGem, IgniteGem } from './gems/SupportGem';
 
 export interface ComputedGemStats {
   damage: number;
@@ -18,6 +18,13 @@ export interface ComputedGemStats {
   poisonDuration: number;           // Final duration (after duration multipliers)
   poisonBaseDuration: number;       // Base duration (before duration multipliers)
   poisonDamageMultiplier: number;   // Total damage = hit damage * this multiplier
+  // Ignite stats
+  igniteEnabled: boolean;
+  igniteDuration: number;           // Final duration (after duration multipliers)
+  igniteBaseDuration: number;       // Base duration (before duration multipliers)
+  igniteDamageMultiplier: number;   // Total damage = hit damage * this multiplier
+  igniteExplosionRadius: number;    // Explosion radius on death
+  igniteExplosionDamage: number;    // Explosion damage as % of remaining ignite damage
 }
 
 export class GemSocket {
@@ -78,6 +85,7 @@ export class GemSystem {
       new AspdUpGem(),
       new IncreasedAreaGem(),
       new PoisonGem(),
+      new IgniteGem(),
       new IncreasedDurationGem()
     ];
 
@@ -163,7 +171,13 @@ export class GemSystem {
         poisonEnabled: false,
         poisonDuration: 0,
         poisonBaseDuration: 0,
-        poisonDamageMultiplier: 1
+        poisonDamageMultiplier: 1,
+        igniteEnabled: false,
+        igniteDuration: 0,
+        igniteBaseDuration: 0,
+        igniteDamageMultiplier: 1,
+        igniteExplosionRadius: 0,
+        igniteExplosionDamage: 0
       };
     }
 
@@ -185,6 +199,11 @@ export class GemSystem {
     let poisonEnabled = false;
     let poisonBaseDuration = 0;
     let poisonDamageMultiplier = 1;
+    let igniteEnabled = false;
+    let igniteBaseDuration = 0;
+    let igniteDamageMultiplier = 1;
+    let igniteExplosionRadius = 0;
+    let igniteExplosionDamage = 0;
     let durationMultiplier = 1;
 
     // Apply support gem bonuses
@@ -222,6 +241,13 @@ export class GemSystem {
         poisonBaseDuration = bonus.poisonDuration || 0;
         poisonDamageMultiplier = bonus.poisonDamageMultiplier || 1;
       }
+      if (bonus.igniteConversion) {
+        igniteEnabled = true;
+        igniteBaseDuration = bonus.igniteDuration || 0;
+        igniteDamageMultiplier = bonus.igniteDamageMultiplier || 1;
+        igniteExplosionRadius = bonus.igniteExplosionRadius || 80;
+        igniteExplosionDamage = bonus.igniteExplosionDamage || 0.5;
+      }
       if (bonus.durationMultiplier) {
         durationMultiplier *= bonus.durationMultiplier;
       }
@@ -237,6 +263,11 @@ export class GemSystem {
       ? Math.floor(poisonBaseDuration * durationMultiplier) 
       : 0;
 
+    // Apply duration multiplier to ignite duration (but keep base for DPS calculation)
+    const igniteDuration = igniteEnabled 
+      ? Math.floor(igniteBaseDuration * durationMultiplier) 
+      : 0;
+
     return {
       damage,
       fireRate,
@@ -250,7 +281,13 @@ export class GemSystem {
       poisonEnabled,
       poisonDuration,
       poisonBaseDuration,
-      poisonDamageMultiplier
+      poisonDamageMultiplier,
+      igniteEnabled,
+      igniteDuration,
+      igniteBaseDuration,
+      igniteDamageMultiplier,
+      igniteExplosionRadius,
+      igniteExplosionDamage
     };
   }
 

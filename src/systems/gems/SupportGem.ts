@@ -13,6 +13,12 @@ export interface SupportGemBonus {
   poisonConversion?: boolean;        // Convert all damage to DOT
   poisonDuration?: number;           // Base poison duration in ms
   poisonDamageMultiplier?: number;   // Total damage multiplier (e.g., 2.0 = 200% of hit damage)
+  // Ignite support
+  igniteConversion?: boolean;         // Convert damage to ignite DOT
+  igniteDuration?: number;            // Base ignite duration in ms
+  igniteDamageMultiplier?: number;    // Total damage multiplier
+  igniteExplosionRadius?: number;     // Explosion radius on death
+  igniteExplosionDamage?: number;     // Explosion damage as % of remaining ignite damage
   // Duration support
   durationMultiplier?: number;   // Multiplier for duration effects
 }
@@ -233,6 +239,54 @@ export class IncreasedDurationGem extends SupportGem {
     const durationIncrease = 0.30 + (this.level - 1) * 0.01;
     return {
       durationMultiplier: 1 + durationIncrease
+    };
+  }
+}
+
+/** Ignite - converts damage to fire DOT, enemies explode on death spreading ignite */
+export class IgniteGem extends SupportGem {
+  constructor() {
+    super('ignite', 'Ignite', '🔥', ['projectile', 'aoe']);
+  }
+
+  getDescription(): string {
+    const duration = this.getDuration() / 1000;
+    const totalDamage = Math.round(this.getIgniteDamageMultiplier() * 100);
+    const explosionRadius = this.getExplosionRadius();
+    return `Ignites for ${totalDamage}% damage over ${duration}s. On death: explodes (${explosionRadius} radius), spreading ignite.`;
+  }
+
+  /** Get base ignite duration in ms */
+  getDuration(): number {
+    return 3000; // Shorter than poison (3s vs 5s) but more impactful
+  }
+
+  /** Get ignite total damage multiplier (150% base + 5% per level) */
+  getIgniteDamageMultiplier(): number {
+    return 1;
+  }
+
+  /** Get explosion radius (pixels) */
+  getExplosionRadius(): number {
+    return 80 + (this.level - 1) * 2; // Grows with level
+  }
+
+  /** Get explosion damage as % of remaining ignite damage */
+  getExplosionDamagePercent(): number {
+    return 0.5 + (this.level - 1) * 0.02; // 50% base, +2% per level
+  }
+
+  override getAddedTags(): string[] {
+    return ['ignite', 'duration'];
+  }
+
+  getBonus(): SupportGemBonus {
+    return {
+      igniteConversion: true,
+      igniteDuration: this.getDuration(),
+      igniteDamageMultiplier: this.getIgniteDamageMultiplier(),
+      igniteExplosionRadius: this.getExplosionRadius(),
+      igniteExplosionDamage: this.getExplosionDamagePercent()
     };
   }
 }

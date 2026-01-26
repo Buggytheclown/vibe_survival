@@ -12,6 +12,24 @@ export interface PoisonStack {
   sourceRange: number;      // Range for transfer on death
 }
 
+/** Represents the ignite status on an enemy (doesn't stack, refreshes) */
+export interface IgniteStatus {
+  damagePerSecond: number;        // Current DPS
+  duration: number;               // Total duration in ms
+  elapsed: number;                // Time elapsed in ms
+  explosionRadius: number;        // Explosion radius on death
+  explosionDamagePercent: number; // % of remaining damage dealt as explosion
+}
+
+/** Data passed when an ignited enemy explodes */
+export interface IgniteExplosionData {
+  x: number;
+  y: number;
+  radius: number;
+  damage: number;
+  igniteStatus: IgniteStatus;
+}
+
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private static animationsCreated: boolean = false;
 
@@ -40,6 +58,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private poisonIcon!: Phaser.GameObjects.Text;
   private enemyGroup: Phaser.Physics.Arcade.Group | null = null;
   private onPoisonDeathCallback: ((enemy: Enemy) => void) | null = null;
+
+  // Ignite system
+  private igniteStatus: IgniteStatus | null = null;
+  private igniteTint: boolean = false;
+  private igniteIcon!: Phaser.GameObjects.Text;
+  private onIgniteDeathCallback: ((enemy: Enemy, explosionData: IgniteExplosionData) => void) | null = null;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'slime');
@@ -115,7 +139,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   private setAnimState(newState: AnimationState): void {
     if (this.animState === newState) return;
-    if (this.isDying) return; // Don't change state while dying
+    if (this.isDying && newState !== 'die') return; // Allow 'die' state even when isDying is set
     if (this.isHurt && newState !== 'die') return; // Don't interrupt hurt animation
 
     this.animState = newState;
@@ -150,9 +174,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   update(player: Player, camp?: Camp, delta?: number): void {
     if (!player || !this.active || this.isDying) return;
 
-    // Process poison DOT
+    // Process poison and ignite DOT
     if (delta) {
       this.processPoisonDamage(delta);
+      this.processIgniteDamage(delta);
     }
 
     // Calculate direction toward player
@@ -233,6 +258,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.updateHealthBar();
 
     if (this.health <= 0) {
+      // Set dying flag FIRST to prevent infinite recursion from chain explosions
+      this.isDying = true;
+      // Trigger ignite explosion before finishing death
+      this.triggerIgniteExplosion();
       // Transfer poison before dying
       this.transferPoisonOnDeath();
       // Play death animation
@@ -242,11 +271,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     } else {
       // Play hurt animation
       this.setAnimState('hurt');
-      // Flash tint effect (but restore poison tint after)
+      // Flash tint effect (but restore correct tint after)
       this.setTint(0xffffff);
       this.scene.time.delayedCall(100, () => {
         if (this.active) {
-          if (this.poisonTint) {
+          if (this.igniteTint) {
+            this.setTint(0xff6600);
+          } else if (this.poisonTint) {
             this.setTint(0x88ff88);
           } else {
             this.clearTint();
@@ -261,6 +292,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.hpBarBg) this.hpBarBg.destroy();
     if (this.hpBar) this.hpBar.destroy();
     if (this.poisonIcon) this.poisonIcon.destroy();
+    if (this.igniteIcon) this.igniteIcon.destroy();
     this.destroy();
   }
 
@@ -352,6 +384,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.updateHealthBar();
 
     if (this.health <= 0) {
+      // Set dying flag FIRST to prevent infinite recursion from chain explosions
+      this.isDying = true;
+      // Trigger ignite explosion before finishing death
+      this.triggerIgniteExplosion();
       // Transfer poison before dying
       this.transferPoisonOnDeath();
       
@@ -424,12 +460,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private updatePoisonVisuals(): void {
     const isPoisoned = this.poisonStacks.length > 0;
 
-    // Toggle green tint
-    if (isPoisoned && !this.poisonTint) {
+    // Toggle green tint (only if not ignited)
+    if (isPoisoned && !this.poisonTint && !this.igniteTint) {
       this.setTint(0x88ff88);
       this.poisonTint = true;
     } else if (!isPoisoned && this.poisonTint) {
-      this.clearTint();
+      if (this.igniteTint) {
+        this.setTint(0xff6600);
+      } else {
+        this.clearTint();
+      }
       this.poisonTint = false;
     }
 
@@ -446,6 +486,156 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.poisonIcon.setVisible(true);
     } else if (this.poisonIcon) {
       this.poisonIcon.setVisible(false);
+    }
+  }
+
+  // ============================================
+  // Ignite System
+  // ============================================
+
+  /** Set callback for when ignited enemy dies (for explosion handling) */
+  onIgniteDeath(callback: (enemy: Enemy, explosionData: IgniteExplosionData) => void): void {
+    this.onIgniteDeathCallback = callback;
+  }
+
+  /** Apply or refresh ignite on this enemy */
+  applyIgnite(damagePerSecond: number, duration: number, explosionRadius: number, explosionDamagePercent: number): void {
+    if (this.isDying) return;
+
+    // Ignite doesn't stack - it refreshes/upgrades
+    // Take the higher DPS and reset duration
+    if (this.igniteStatus) {
+      this.igniteStatus.damagePerSecond = Math.max(this.igniteStatus.damagePerSecond, damagePerSecond);
+      this.igniteStatus.duration = duration;
+      this.igniteStatus.elapsed = 0;
+      this.igniteStatus.explosionRadius = Math.max(this.igniteStatus.explosionRadius, explosionRadius);
+      this.igniteStatus.explosionDamagePercent = Math.max(this.igniteStatus.explosionDamagePercent, explosionDamagePercent);
+    } else {
+      this.igniteStatus = {
+        damagePerSecond,
+        duration,
+        elapsed: 0,
+        explosionRadius,
+        explosionDamagePercent
+      };
+    }
+
+    this.updateIgniteVisuals();
+  }
+
+  /** Check if enemy is ignited */
+  isIgnited(): boolean {
+    return this.igniteStatus !== null;
+  }
+
+  /** Get current ignite status (for spread on explosion) */
+  getIgniteStatus(): IgniteStatus | null {
+    return this.igniteStatus;
+  }
+
+  /** Process ignite DOT damage each frame */
+  private processIgniteDamage(delta: number): void {
+    if (this.isDying || !this.igniteStatus) return;
+
+    this.igniteStatus.elapsed += delta;
+
+    // Calculate damage for this tick
+    const damageThisTick = (this.igniteStatus.damagePerSecond / 1000) * delta;
+
+    // Check if ignite expired
+    if (this.igniteStatus.elapsed >= this.igniteStatus.duration) {
+      this.igniteStatus = null;
+      this.updateIgniteVisuals();
+      return;
+    }
+
+    // Apply damage
+    if (damageThisTick > 0) {
+      this.takeIgniteDamage(damageThisTick);
+    }
+
+    // Update visuals (position icons)
+    this.updateIgniteVisuals();
+  }
+
+  /** Take damage from ignite (doesn't trigger hurt animation) */
+  private takeIgniteDamage(amount: number): void {
+    if (this.isDying) return;
+
+    this.health -= amount;
+    this.updateHealthBar();
+
+    if (this.health <= 0) {
+      // Set dying flag FIRST to prevent infinite recursion from chain explosions
+      this.isDying = true;
+      
+      // Trigger explosion before finishing death
+      this.triggerIgniteExplosion();
+      
+      // Also transfer poison if applicable
+      this.transferPoisonOnDeath();
+
+      // Play death animation
+      this.setAnimState('die');
+      this.setVelocity(0, 0);
+    }
+  }
+
+  /** Trigger ignite explosion on death */
+  private triggerIgniteExplosion(): void {
+    if (!this.igniteStatus || !this.onIgniteDeathCallback) return;
+
+    // Calculate remaining ignite damage
+    const remainingTime = this.igniteStatus.duration - this.igniteStatus.elapsed;
+    const remainingDamage = (this.igniteStatus.damagePerSecond / 1000) * remainingTime;
+    const explosionDamage = remainingDamage * this.igniteStatus.explosionDamagePercent;
+
+    // Create a fresh ignite status for spreading (reset elapsed time)
+    const spreadIgniteStatus: IgniteStatus = {
+      ...this.igniteStatus,
+      elapsed: 0
+    };
+
+    // Notify callback to handle explosion + ignite spread
+    this.onIgniteDeathCallback(this, {
+      x: this.x,
+      y: this.y,
+      radius: this.igniteStatus.explosionRadius,
+      damage: explosionDamage,
+      igniteStatus: spreadIgniteStatus
+    });
+  }
+
+  /** Update ignite visual effects */
+  private updateIgniteVisuals(): void {
+    const isIgnited = this.igniteStatus !== null;
+
+    // Toggle orange tint (ignite takes priority over poison visually)
+    if (isIgnited && !this.igniteTint) {
+      this.setTint(0xff6600);
+      this.igniteTint = true;
+    } else if (!isIgnited && this.igniteTint) {
+      if (this.poisonTint) {
+        this.setTint(0x88ff88);
+      } else {
+        this.clearTint();
+      }
+      this.igniteTint = false;
+    }
+
+    // Update ignite icon
+    if (isIgnited) {
+      if (!this.igniteIcon) {
+        this.igniteIcon = this.scene.add.text(0, 0, '🔥', {
+          fontSize: '10px'
+        });
+        this.igniteIcon.setDepth(8);
+      }
+      // Position on the left side (poison is on the right)
+      this.igniteIcon.setPosition(this.x - 20, this.y - 20);
+      this.igniteIcon.setVisible(true);
+    } else if (this.igniteIcon) {
+      this.igniteIcon.setVisible(false);
     }
   }
 

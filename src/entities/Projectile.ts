@@ -22,6 +22,14 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   poisonDamageMultiplier: number = 1;   // Total damage = hit damage * this
   sourceRange: number = 0;
 
+  // Ignite support
+  igniteEnabled: boolean = false;
+  igniteDuration: number = 0;           // Final duration (with duration multipliers)
+  igniteBaseDuration: number = 0;       // Base duration (for DPS calculation)
+  igniteDamageMultiplier: number = 1;   // Total damage = hit damage * this
+  igniteExplosionRadius: number = 80;   // Explosion radius on death
+  igniteExplosionDamage: number = 0.5;  // Explosion damage as % of remaining ignite damage
+
   static readonly BOUNCE_RANGE = 250; // Max distance to bounce to next enemy
   static readonly BOUNCE_SPEED_MULTIPLIER = 1.15; // Speed boost per bounce
   static readonly FORK_ANGLE = Math.PI / 6; // 30 degrees fork spread
@@ -49,7 +57,7 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
-  /** Apply damage to enemy, respecting poison settings */
+  /** Apply damage to enemy, respecting poison/ignite settings */
   applyDamageToEnemy(enemy: Enemy): boolean {
     if (this.poisonEnabled && this.poisonBaseDuration > 0) {
       // Calculate DPS based on base duration (not extended duration)
@@ -61,6 +69,19 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
       // Apply poison with the calculated DPS and the extended duration
       enemy.applyPoison(damagePerSecond, this.poisonDuration, this.sourceRange);
       return false; // Poison doesn't immediately kill
+    } else if (this.igniteEnabled && this.igniteBaseDuration > 0) {
+      // Calculate DPS based on base duration (not extended duration)
+      const totalIgniteDamage = this.damage * this.igniteDamageMultiplier;
+      const damagePerSecond = totalIgniteDamage;
+      
+      // Apply ignite with the calculated DPS and the extended duration
+      enemy.applyIgnite(
+        damagePerSecond, 
+        this.igniteDuration, 
+        this.igniteExplosionRadius, 
+        this.igniteExplosionDamage
+      );
+      return false; // Ignite doesn't immediately kill
     } else {
       // Direct damage
       return enemy.takeDamage(this.damage);
@@ -219,40 +240,47 @@ export class Weapon {
     }
   }
 
+  /** Get aura colors based on equipped support gems */
+  private getAuraColors(stats: ReturnType<GemSystem['getComputedStats']>): { fill: number; stroke: number } {
+    if (stats.igniteEnabled) {
+      return { fill: 0x331100, stroke: 0xff6600 }; // Orange for ignite
+    } else if (stats.poisonEnabled) {
+      return { fill: 0x113311, stroke: 0x33ff33 }; // Green for poison
+    } else {
+      return { fill: 0x220033, stroke: 0x9966ff }; // Purple default
+    }
+  }
+
   /** Create or destroy aura visual based on equipped attack gem */
   private updateAuraVisual(): void {
     const attackGem = this.gemSystem.getAttackGem();
     const isAura = attackGem instanceof AuraAttackGem;
     const stats = this.gemSystem.getComputedStats();
-    const isPoisoned = stats.poisonEnabled;
+    const colors = this.getAuraColors(stats);
 
     if (isAura) {
       // Create aura if it doesn't exist
       if (!this.auraCircle) {
         const radius = stats.radius;
-        const fillColor = isPoisoned ? 0x113311 : 0x220033;
-        const strokeColor = isPoisoned ? 0x33ff33 : 0x9966ff;
 
         // Outer circle (main aura boundary)
         this.auraCircle = this.scene.add.circle(
-          this.player.x, this.player.y, radius, fillColor, 0.15
+          this.player.x, this.player.y, radius, colors.fill, 0.15
         );
-        this.auraCircle.setStrokeStyle(2, strokeColor, 0.6);
+        this.auraCircle.setStrokeStyle(2, colors.stroke, 0.6);
         this.auraCircle.setDepth(3);
 
         // Inner glow
         this.auraGlow = this.scene.add.circle(
-          this.player.x, this.player.y, radius * 0.7, fillColor, 0.1
+          this.player.x, this.player.y, radius * 0.7, colors.fill, 0.1
         );
         this.auraGlow.setDepth(2);
       } else {
-        // Update colors if poison status changed
-        const fillColor = isPoisoned ? 0x113311 : 0x220033;
-        const strokeColor = isPoisoned ? 0x33ff33 : 0x9966ff;
-        this.auraCircle.setFillStyle(fillColor, 0.15);
-        this.auraCircle.setStrokeStyle(2, strokeColor, 0.6);
+        // Update colors if status changed
+        this.auraCircle.setFillStyle(colors.fill, 0.15);
+        this.auraCircle.setStrokeStyle(2, colors.stroke, 0.6);
         if (this.auraGlow) {
-          this.auraGlow.setFillStyle(fillColor, 0.1);
+          this.auraGlow.setFillStyle(colors.fill, 0.1);
         }
         // Update radius if it changed
         this.auraCircle.setRadius(stats.radius);
@@ -367,6 +395,13 @@ export class Weapon {
           projectile.poisonBaseDuration = stats.poisonBaseDuration;
           projectile.poisonDamageMultiplier = stats.poisonDamageMultiplier;
           projectile.sourceRange = stats.range;
+          // Ignite settings
+          projectile.igniteEnabled = stats.igniteEnabled;
+          projectile.igniteDuration = stats.igniteDuration;
+          projectile.igniteBaseDuration = stats.igniteBaseDuration;
+          projectile.igniteDamageMultiplier = stats.igniteDamageMultiplier;
+          projectile.igniteExplosionRadius = stats.igniteExplosionRadius;
+          projectile.igniteExplosionDamage = stats.igniteExplosionDamage;
           this.projectileGroup.add(projectile);
           projectile.fireAtAngle(angle);
         }
@@ -378,7 +413,7 @@ export class Weapon {
     const stats = this.gemSystem.getComputedStats();
     
     // Pulse the existing aura visual
-    this.pulseAura(radius, stats.poisonEnabled);
+    this.pulseAura(radius, stats);
 
     // Deal damage centered on player
     this.dealAoeDamage(this.player.x, this.player.y, damage, radius, stats.range, stats);
@@ -393,14 +428,25 @@ export class Weapon {
     transferRange: number,
     stats: ReturnType<GemSystem['getComputedStats']>
   ): void {
-    const { poisonEnabled, poisonDuration, poisonBaseDuration, poisonDamageMultiplier } = stats;
+    const { 
+      poisonEnabled, poisonDuration, poisonBaseDuration, poisonDamageMultiplier,
+      igniteEnabled, igniteDuration, igniteBaseDuration, igniteDamageMultiplier,
+      igniteExplosionRadius, igniteExplosionDamage
+    } = stats;
 
     // Calculate poison DPS if enabled
-    let damagePerSecond = 0;
+    let poisonDps = 0;
     if (poisonEnabled && poisonBaseDuration > 0) {
       const totalPoisonDamage = damage * poisonDamageMultiplier;
       const baseDurationSeconds = poisonBaseDuration / 1000;
-      damagePerSecond = totalPoisonDamage / baseDurationSeconds;
+      poisonDps = totalPoisonDamage / baseDurationSeconds;
+    }
+
+    // Calculate ignite DPS if enabled
+    let igniteDps = 0;
+    if (igniteEnabled && igniteBaseDuration > 0) {
+      const totalIgniteDamage = damage * igniteDamageMultiplier;
+      igniteDps = totalIgniteDamage;
     }
 
     // Find and damage all enemies within radius
@@ -412,7 +458,9 @@ export class Weapon {
 
       if (dist <= radius) {
         if (poisonEnabled) {
-          enemy.applyPoison(damagePerSecond, poisonDuration, transferRange);
+          enemy.applyPoison(poisonDps, poisonDuration, transferRange);
+        } else if (igniteEnabled) {
+          enemy.applyIgnite(igniteDps, igniteDuration, igniteExplosionRadius, igniteExplosionDamage);
         } else {
           const killed = enemy.takeDamage(damage);
           if (killed) {
@@ -424,10 +472,11 @@ export class Weapon {
   }
 
   /** Pulse the existing aura visual when dealing damage */
-  private pulseAura(radius: number, isPoison: boolean): void {
+  private pulseAura(radius: number, stats: ReturnType<GemSystem['getComputedStats']>): void {
     if (!this.auraCircle) return;
 
-    const strokeColor = isPoison ? 0x33ff33 : 0x9966ff;
+    const colors = this.getAuraColors(stats);
+    const strokeColor = colors.stroke;
 
     // Create a pulse ring that expands outward
     const pulseRing = this.scene.add.circle(
@@ -473,17 +522,28 @@ export class Weapon {
 
     const stats = this.gemSystem.getComputedStats();
 
-    // Create visual blast effect (green tint if poison)
-    this.createBlastEffect(nearestEnemy.x, nearestEnemy.y, radius, stats.poisonEnabled);
+    // Create visual blast effect with appropriate colors
+    this.createBlastEffect(nearestEnemy.x, nearestEnemy.y, radius, stats);
 
     // Deal damage centered on enemy
     this.dealAoeDamage(nearestEnemy.x, nearestEnemy.y, damage, radius, range, stats);
   }
 
-  private createBlastEffect(x: number, y: number, radius: number, isPoison: boolean = false): void {
-    // Create expanding circle effect (green for poison, brown for normal)
-    const fillColor = isPoison ? 0x113311 : 0x331100;
-    const strokeColor = isPoison ? 0x33ff33 : 0x663300;
+  private createBlastEffect(x: number, y: number, radius: number, stats: ReturnType<GemSystem['getComputedStats']>): void {
+    // Create expanding circle effect with appropriate colors
+    let fillColor: number;
+    let strokeColor: number;
+    
+    if (stats.igniteEnabled) {
+      fillColor = 0x331100;
+      strokeColor = 0xff6600; // Orange for ignite
+    } else if (stats.poisonEnabled) {
+      fillColor = 0x113311;
+      strokeColor = 0x33ff33; // Green for poison
+    } else {
+      fillColor = 0x331100;
+      strokeColor = 0x663300; // Brown for normal
+    }
     
     const circle = this.scene.add.circle(x, y, 0, fillColor, 0.3);
     circle.setStrokeStyle(2, strokeColor, 0.5);

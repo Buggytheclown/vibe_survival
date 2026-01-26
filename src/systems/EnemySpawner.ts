@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Enemy } from '../entities/Enemy';
+import { Enemy, IgniteExplosionData } from '../entities/Enemy';
 import { GameScene } from '../scenes/GameScene';
 
 export class EnemySpawner {
@@ -14,6 +14,8 @@ export class EnemySpawner {
   
   // Callback for when enemy dies from poison
   private onPoisonDeathCallback: ((enemy: Enemy) => void) | null = null;
+  // Callback for when ignited enemy dies and explodes
+  private onIgniteDeathCallback: ((enemy: Enemy, explosionData: IgniteExplosionData) => void) | null = null;
 
   // Distance-based spawning parameters
   private baseSpawnInterval: number = 2000; // Slow spawn when close to camp
@@ -98,6 +100,11 @@ export class EnemySpawner {
     this.onPoisonDeathCallback = callback;
   }
 
+  /** Set callback for when an ignited enemy dies and explodes */
+  onIgniteDeath(callback: (enemy: Enemy, explosionData: IgniteExplosionData) => void): void {
+    this.onIgniteDeathCallback = callback;
+  }
+
   // Spawn a group of enemies
   private spawnEnemyGroup(): void {
     const player = this.scene.player;
@@ -173,6 +180,10 @@ export class EnemySpawner {
       enemy.setEnemyGroup(this.enemyGroup);
       if (this.onPoisonDeathCallback) {
         enemy.onPoisonDeath(this.onPoisonDeathCallback);
+      }
+      // Set up ignite death callback
+      if (this.onIgniteDeathCallback) {
+        enemy.onIgniteDeath(this.onIgniteDeathCallback);
       }
       
       this.enemyGroup.add(enemy);

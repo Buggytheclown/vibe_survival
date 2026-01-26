@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Player } from '../entities/Player';
-import { Enemy } from '../entities/Enemy';
+import { Enemy, IgniteExplosionData } from '../entities/Enemy';
 import { EnemySpawner } from '../systems/EnemySpawner';
 import { Projectile, Weapon } from '../entities/Projectile';
 import { ExperienceShard } from '../entities/ExperienceShard';
@@ -84,6 +84,11 @@ export class GameScene extends Phaser.Scene {
     this.enemySpawner.onPoisonDeath((enemy) => {
       this.spawnExpShard(enemy.x, enemy.y);
       this.gameInfoUI.addKill();
+    });
+
+    // Register callback for ignite explosions
+    this.enemySpawner.onIgniteDeath((enemy, explosionData) => {
+      this.handleIgniteExplosion(enemy, explosionData);
     });
 
     // Setup collisions
@@ -222,6 +227,13 @@ export class GameScene extends Phaser.Scene {
       forkedProjectile.poisonBaseDuration = parentProjectile.poisonBaseDuration;
       forkedProjectile.poisonDamageMultiplier = parentProjectile.poisonDamageMultiplier;
       forkedProjectile.sourceRange = parentProjectile.sourceRange;
+      // Inherit ignite settings
+      forkedProjectile.igniteEnabled = parentProjectile.igniteEnabled;
+      forkedProjectile.igniteDuration = parentProjectile.igniteDuration;
+      forkedProjectile.igniteBaseDuration = parentProjectile.igniteBaseDuration;
+      forkedProjectile.igniteDamageMultiplier = parentProjectile.igniteDamageMultiplier;
+      forkedProjectile.igniteExplosionRadius = parentProjectile.igniteExplosionRadius;
+      forkedProjectile.igniteExplosionDamage = parentProjectile.igniteExplosionDamage;
       
       // Copy hit enemies so forked projectiles don't hit the same enemy
       parentProjectile.hitEnemies.forEach(e => forkedProjectile.hitEnemies.add(e));
@@ -234,6 +246,87 @@ export class GameScene extends Phaser.Scene {
   private spawnExpShard(x: number, y: number): void {
     const shard = new ExperienceShard(this, x, y, 10);
     this.expShards.add(shard);
+  }
+
+  /** Handle ignite explosion when ignited enemy dies */
+  private handleIgniteExplosion(deadEnemy: Enemy, explosionData: IgniteExplosionData): void {
+    const { x, y, radius, damage, igniteStatus } = explosionData;
+    
+    // Track the kill and spawn XP for the enemy that just died from ignite
+    this.spawnExpShard(deadEnemy.x, deadEnemy.y);
+    this.gameInfoUI.addKill();
+
+    // Create orange explosion visual effect
+    this.createIgniteExplosionEffect(x, y, radius);
+
+    // Deal damage and spread ignite to all enemies in radius
+    this.enemies.getChildren().forEach((gameObject) => {
+      const enemy = gameObject as Enemy;
+      if (!enemy.active || enemy.getIsDying()) return;
+
+      const dist = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
+
+      if (dist <= radius) {
+        // Deal explosion damage
+        if (damage > 0) {
+          const killed = enemy.takeDamage(damage);
+          if (killed) {
+            this.spawnExpShard(enemy.x, enemy.y);
+            this.gameInfoUI.addKill();
+          }
+        }
+
+        // Spread ignite to this enemy (if not already dead)
+        if (!enemy.getIsDying()) {
+          enemy.applyIgnite(
+            igniteStatus.damagePerSecond,
+            igniteStatus.duration,
+            igniteStatus.explosionRadius,
+            igniteStatus.explosionDamagePercent
+          );
+        }
+      }
+    });
+  }
+
+  /** Create orange explosion visual for ignite */
+  private createIgniteExplosionEffect(x: number, y: number, radius: number): void {
+    // Create expanding orange circle
+    const circle = this.add.circle(x, y, 0, 0x331100, 0.4);
+    circle.setStrokeStyle(3, 0xff6600, 0.8);
+    circle.setDepth(7);
+
+    // Animate the explosion expanding
+    this.tweens.add({
+      targets: circle,
+      radius: radius,
+      alpha: 0,
+      duration: 400,
+      ease: 'Power2',
+      onComplete: () => {
+        circle.destroy();
+      }
+    });
+
+    // Add some particle-like effects (small circles bursting out)
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const particle = this.add.circle(x, y, 4, 0xff6600, 0.8);
+      particle.setDepth(8);
+
+      this.tweens.add({
+        targets: particle,
+        x: x + Math.cos(angle) * radius * 0.8,
+        y: y + Math.sin(angle) * radius * 0.8,
+        alpha: 0,
+        scale: 0.2,
+        duration: 300,
+        ease: 'Power2',
+        onComplete: () => {
+          particle.destroy();
+        }
+      });
+    }
   }
 
   private handleExpPickup(
