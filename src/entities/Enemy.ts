@@ -163,6 +163,24 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         break;
       case 'die':
         this.isDying = true;
+        // Remove HP bar and status icons immediately on death
+        if (this.hpBarBg) {
+          this.hpBarBg.destroy();
+          this.hpBarBg = null!;
+        }
+        if (this.hpBar) {
+          this.hpBar.destroy();
+          this.hpBar = null!;
+        }
+        if (this.poisonIcon) {
+          this.poisonIcon.destroy();
+          this.poisonIcon = null!;
+        }
+        if (this.igniteIcon) {
+          this.igniteIcon.destroy();
+          this.igniteIcon = null!;
+        }
+        this.clearTint();
         this.play('slime-die', true);
         this.once('animationcomplete', () => {
           this.finishDeath();
@@ -458,6 +476,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /** Update poison visual effects */
   private updatePoisonVisuals(): void {
+    if (this.isDying) return;
+    
     const isPoisoned = this.poisonStacks.length > 0;
 
     // Toggle green tint (only if not ignited)
@@ -608,6 +628,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /** Update ignite visual effects */
   private updateIgniteVisuals(): void {
+    if (this.isDying) return;
+    
     const isIgnited = this.igniteStatus !== null;
 
     // Toggle orange tint (ignite takes priority over poison visually)
