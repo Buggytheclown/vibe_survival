@@ -21,6 +21,10 @@ export interface SupportGemBonus {
   igniteExplosionDamage?: number;     // Explosion damage as % of remaining ignite damage
   // Duration support
   durationMultiplier?: number;   // Multiplier for duration effects
+  // Concentrated Effect - area damage bonus
+  areaDamageMultiplier?: number;      // Multiplier for area damage only
+  // Efficacy - DoT damage bonus
+  dotDamageMultiplier?: number;       // Multiplier for damage over time
 }
 
 export abstract class SupportGem extends BaseGem {
@@ -287,6 +291,56 @@ export class IgniteGem extends SupportGem {
       igniteDamageMultiplier: this.getIgniteDamageMultiplier(),
       igniteExplosionRadius: this.getExplosionRadius(),
       igniteExplosionDamage: this.getExplosionDamagePercent()
+    };
+  }
+}
+
+/** Concentrated Effect - more area damage but less area of effect */
+export class ConcentratedEffectGem extends SupportGem {
+  constructor() {
+    super('conc_effect', 'Concentrated Effect', '🎯', ['aoe']);
+  }
+
+  getDescription(): string {
+    const bonus = this.getBonus();
+    const moreDamage = Math.round(((bonus.areaDamageMultiplier || 1) - 1) * 100);
+    const lessAoe = Math.round((1 - (bonus.radiusMultiplier || 1)) * 100);
+    return `${moreDamage}% more Area Damage, ${lessAoe}% less Area of Effect`;
+  }
+
+  getBonus(): SupportGemBonus {
+    // 25% more area damage base, +1% per level
+    const areaDamageBonus = 0.25 + (this.level - 1) * 0.01;
+    // 30% less area of effect (fixed)
+    const aoeReduction = 0.30;
+    return {
+      areaDamageMultiplier: 1 + areaDamageBonus,
+      radiusMultiplier: 1 - aoeReduction
+    };
+  }
+}
+
+/** Efficacy - more damage over time and increased duration */
+export class EfficacyGem extends SupportGem {
+  constructor() {
+    super('efficacy', 'Efficacy', '⏳', ['duration']);
+  }
+
+  getDescription(): string {
+    const bonus = this.getBonus();
+    const moreDotDamage = Math.round(((bonus.dotDamageMultiplier || 1) - 1) * 100);
+    const moreDuration = Math.round(((bonus.durationMultiplier || 1) - 1) * 100);
+    return `${moreDotDamage}% more Damage over Time, ${moreDuration}% increased Duration`;
+  }
+
+  getBonus(): SupportGemBonus {
+    // 15% more DoT damage base, +1% per 3 levels
+    const dotDamageBonus = 0.15 + Math.floor((this.level - 1) / 3) * 0.01;
+    // 15% increased duration base, +1% per 3 levels
+    const durationBonus = 0.15 + Math.floor((this.level - 1) / 3) * 0.01;
+    return {
+      dotDamageMultiplier: 1 + dotDamageBonus,
+      durationMultiplier: 1 + durationBonus
     };
   }
 }

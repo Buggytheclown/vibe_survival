@@ -30,6 +30,9 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
   igniteExplosionRadius: number = 80;   // Explosion radius on death
   igniteExplosionDamage: number = 0.5;  // Explosion damage as % of remaining ignite damage
 
+  // DoT damage multiplier (Efficacy)
+  dotDamageMultiplier: number = 1;      // Multiplier for all damage over time
+
   static readonly BOUNCE_RANGE = 250; // Max distance to bounce to next enemy
   static readonly BOUNCE_SPEED_MULTIPLIER = 1.15; // Speed boost per bounce
   static readonly FORK_ANGLE = Math.PI / 6; // 30 degrees fork spread
@@ -64,7 +67,8 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
       // This way, Increased Duration extends time but keeps same DPS = more total damage
       const totalPoisonDamage = this.damage * this.poisonDamageMultiplier;
       const baseDurationSeconds = this.poisonBaseDuration / 1000;
-      const damagePerSecond = totalPoisonDamage / baseDurationSeconds;
+      // Apply dotDamageMultiplier (Efficacy) to the DPS
+      const damagePerSecond = (totalPoisonDamage / baseDurationSeconds) * this.dotDamageMultiplier;
       
       // Apply poison with the calculated DPS and the extended duration
       enemy.applyPoison(damagePerSecond, this.poisonDuration, this.sourceRange);
@@ -72,7 +76,8 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     } else if (this.igniteEnabled && this.igniteBaseDuration > 0) {
       // Calculate DPS based on base duration (not extended duration)
       const totalIgniteDamage = this.damage * this.igniteDamageMultiplier;
-      const damagePerSecond = totalIgniteDamage;
+      // Apply dotDamageMultiplier (Efficacy) to the DPS
+      const damagePerSecond = totalIgniteDamage * this.dotDamageMultiplier;
       
       // Apply ignite with the calculated DPS and the extended duration
       enemy.applyIgnite(
@@ -283,22 +288,26 @@ export class Weapon {
       poisonEnabled, poisonDuration, poisonBaseDuration, poisonDamageMultiplier,
       igniteEnabled, igniteDuration, igniteBaseDuration, igniteDamageMultiplier,
       igniteExplosionRadius, igniteExplosionDamage,
-      range: transferRange
+      range: transferRange,
+      areaDamageMultiplier, dotDamageMultiplier
     } = stats;
     
-    // Calculate poison DPS if enabled
+    // Apply area damage multiplier (Concentrated Effect) - aura is also area damage
+    const areaDamage = Math.floor(damage * areaDamageMultiplier);
+    
+    // Calculate poison DPS if enabled (apply both multipliers)
     let poisonDps = 0;
     if (poisonEnabled && poisonBaseDuration > 0) {
-      const totalPoisonDamage = damage * poisonDamageMultiplier;
+      const totalPoisonDamage = areaDamage * poisonDamageMultiplier;
       const baseDurationSeconds = poisonBaseDuration / 1000;
-      poisonDps = totalPoisonDamage / baseDurationSeconds;
+      poisonDps = (totalPoisonDamage / baseDurationSeconds) * dotDamageMultiplier;
     }
     
-    // Calculate ignite DPS if enabled
+    // Calculate ignite DPS if enabled (apply both multipliers)
     let igniteDps = 0;
     if (igniteEnabled && igniteBaseDuration > 0) {
-      const totalIgniteDamage = damage * igniteDamageMultiplier;
-      igniteDps = totalIgniteDamage;
+      const totalIgniteDamage = areaDamage * igniteDamageMultiplier;
+      igniteDps = totalIgniteDamage * dotDamageMultiplier;
     }
     
     // Apply damage/status effects
@@ -307,7 +316,7 @@ export class Weapon {
     } else if (igniteEnabled) {
       enemy.applyIgnite(igniteDps, igniteDuration, igniteExplosionRadius, igniteExplosionDamage);
     } else {
-      const killed = enemy.takeDamage(damage);
+      const killed = enemy.takeDamage(areaDamage);
       if (killed) {
         this.onAoeKillCallbacks.forEach(cb => cb(enemy));
       }
@@ -478,6 +487,8 @@ export class Weapon {
           projectile.igniteDamageMultiplier = stats.igniteDamageMultiplier;
           projectile.igniteExplosionRadius = stats.igniteExplosionRadius;
           projectile.igniteExplosionDamage = stats.igniteExplosionDamage;
+          // DoT damage multiplier (Efficacy)
+          projectile.dotDamageMultiplier = stats.dotDamageMultiplier;
           this.projectileGroup.add(projectile);
           projectile.fireAtAngle(angle);
         }
@@ -507,22 +518,26 @@ export class Weapon {
     const { 
       poisonEnabled, poisonDuration, poisonBaseDuration, poisonDamageMultiplier,
       igniteEnabled, igniteDuration, igniteBaseDuration, igniteDamageMultiplier,
-      igniteExplosionRadius, igniteExplosionDamage
+      igniteExplosionRadius, igniteExplosionDamage,
+      areaDamageMultiplier, dotDamageMultiplier
     } = stats;
 
-    // Calculate poison DPS if enabled
+    // Apply area damage multiplier (Concentrated Effect)
+    const areaDamage = Math.floor(damage * areaDamageMultiplier);
+
+    // Calculate poison DPS if enabled (apply both multipliers)
     let poisonDps = 0;
     if (poisonEnabled && poisonBaseDuration > 0) {
-      const totalPoisonDamage = damage * poisonDamageMultiplier;
+      const totalPoisonDamage = areaDamage * poisonDamageMultiplier;
       const baseDurationSeconds = poisonBaseDuration / 1000;
-      poisonDps = totalPoisonDamage / baseDurationSeconds;
+      poisonDps = (totalPoisonDamage / baseDurationSeconds) * dotDamageMultiplier;
     }
 
-    // Calculate ignite DPS if enabled
+    // Calculate ignite DPS if enabled (apply both multipliers)
     let igniteDps = 0;
     if (igniteEnabled && igniteBaseDuration > 0) {
-      const totalIgniteDamage = damage * igniteDamageMultiplier;
-      igniteDps = totalIgniteDamage;
+      const totalIgniteDamage = areaDamage * igniteDamageMultiplier;
+      igniteDps = totalIgniteDamage * dotDamageMultiplier;
     }
 
     // Find and damage all enemies within radius
@@ -538,7 +553,7 @@ export class Weapon {
         } else if (igniteEnabled) {
           enemy.applyIgnite(igniteDps, igniteDuration, igniteExplosionRadius, igniteExplosionDamage);
         } else {
-          const killed = enemy.takeDamage(damage);
+          const killed = enemy.takeDamage(areaDamage);
           if (killed) {
             this.onAoeKillCallbacks.forEach(cb => cb(enemy));
           }

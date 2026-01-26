@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BaseGem } from './gems/Gem';
 import { AttackGem, ArrowAttackGem, BlastAttackGem, AuraAttackGem, ProjectileAttackGem, AoeAttackGem } from './gems/AttackGem';
-import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem, PoisonGem, IncreasedDurationGem, IgniteGem } from './gems/SupportGem';
+import { SupportGem, LesserMultipleProjectilesGem, GreaterMultipleProjectilesGem, ChainGem, ForkGem, PierceGem, AspdUpGem, IncreasedAreaGem, PoisonGem, IncreasedDurationGem, IgniteGem, ConcentratedEffectGem, EfficacyGem } from './gems/SupportGem';
 
 export interface ComputedGemStats {
   damage: number;
@@ -25,6 +25,10 @@ export interface ComputedGemStats {
   igniteDamageMultiplier: number;   // Total damage = hit damage * this multiplier
   igniteExplosionRadius: number;    // Explosion radius on death
   igniteExplosionDamage: number;    // Explosion damage as % of remaining ignite damage
+  // Area damage multiplier (Concentrated Effect)
+  areaDamageMultiplier: number;     // Multiplier for area damage
+  // DoT damage multiplier (Efficacy)
+  dotDamageMultiplier: number;      // Multiplier for damage over time
 }
 
 export class GemSocket {
@@ -84,9 +88,11 @@ export class GemSystem {
       new PierceGem(),
       new AspdUpGem(),
       new IncreasedAreaGem(),
+      new ConcentratedEffectGem(),
       new PoisonGem(),
       new IgniteGem(),
-      new IncreasedDurationGem()
+      new IncreasedDurationGem(),
+      new EfficacyGem()
     ];
 
     // Create textures for all attack gems
@@ -177,7 +183,9 @@ export class GemSystem {
         igniteBaseDuration: 0,
         igniteDamageMultiplier: 1,
         igniteExplosionRadius: 0,
-        igniteExplosionDamage: 0
+        igniteExplosionDamage: 0,
+        areaDamageMultiplier: 1,
+        dotDamageMultiplier: 1
       };
     }
 
@@ -205,6 +213,8 @@ export class GemSystem {
     let igniteExplosionRadius = 0;
     let igniteExplosionDamage = 0;
     let durationMultiplier = 1;
+    let areaDamageMultiplier = 1;
+    let dotDamageMultiplier = 1;
 
     // Apply support gem bonuses
     this.socket.supportGems.forEach(supportGem => {
@@ -251,6 +261,12 @@ export class GemSystem {
       if (bonus.durationMultiplier) {
         durationMultiplier *= bonus.durationMultiplier;
       }
+      if (bonus.areaDamageMultiplier) {
+        areaDamageMultiplier *= bonus.areaDamageMultiplier;
+      }
+      if (bonus.dotDamageMultiplier) {
+        dotDamageMultiplier *= bonus.dotDamageMultiplier;
+      }
     });
 
     // Apply attack speed bonus
@@ -287,7 +303,9 @@ export class GemSystem {
       igniteBaseDuration,
       igniteDamageMultiplier,
       igniteExplosionRadius,
-      igniteExplosionDamage
+      igniteExplosionDamage,
+      areaDamageMultiplier,
+      dotDamageMultiplier
     };
   }
 
