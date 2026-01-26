@@ -193,6 +193,9 @@ export class Weapon {
   // Persistent aura visual
   private auraCircle: Phaser.GameObjects.Arc | null = null;
   private auraGlow: Phaser.GameObjects.Arc | null = null;
+  
+  // Track enemies currently in aura radius for entry detection
+  private enemiesInAura: Set<Enemy> = new Set();
 
   constructor(
     scene: Phaser.Scene,
@@ -237,6 +240,77 @@ export class Weapon {
     }
     if (this.auraGlow && this.player.active) {
       this.auraGlow.setPosition(this.player.x, this.player.y);
+    }
+    
+    // Check for enemies entering aura radius (only if aura gem is equipped)
+    const attackGem = this.gemSystem.getAttackGem();
+    if (attackGem instanceof AuraAttackGem && this.player.active) {
+      this.checkAuraEntry();
+    }
+  }
+  
+  /** Check for enemies entering aura radius and hit them immediately */
+  private checkAuraEntry(): void {
+    const stats = this.gemSystem.getComputedStats();
+    const radius = stats.radius;
+    const currentEnemiesInAura = new Set<Enemy>();
+    
+    // Check all enemies
+    this.enemyGroup.getChildren().forEach((obj) => {
+      const enemy = obj as Enemy;
+      if (!enemy.active) return;
+      
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+      
+      if (dist <= radius) {
+        currentEnemiesInAura.add(enemy);
+        
+        // If enemy wasn't in aura before, hit them immediately
+        if (!this.enemiesInAura.has(enemy)) {
+          this.hitEnemyInAura(enemy, stats);
+        }
+      }
+    });
+    
+    // Update the set of enemies currently in aura
+    this.enemiesInAura = currentEnemiesInAura;
+  }
+  
+  /** Hit a single enemy that just entered the aura */
+  private hitEnemyInAura(enemy: Enemy, stats: ReturnType<GemSystem['getComputedStats']>): void {
+    const { 
+      damage,
+      poisonEnabled, poisonDuration, poisonBaseDuration, poisonDamageMultiplier,
+      igniteEnabled, igniteDuration, igniteBaseDuration, igniteDamageMultiplier,
+      igniteExplosionRadius, igniteExplosionDamage,
+      range: transferRange
+    } = stats;
+    
+    // Calculate poison DPS if enabled
+    let poisonDps = 0;
+    if (poisonEnabled && poisonBaseDuration > 0) {
+      const totalPoisonDamage = damage * poisonDamageMultiplier;
+      const baseDurationSeconds = poisonBaseDuration / 1000;
+      poisonDps = totalPoisonDamage / baseDurationSeconds;
+    }
+    
+    // Calculate ignite DPS if enabled
+    let igniteDps = 0;
+    if (igniteEnabled && igniteBaseDuration > 0) {
+      const totalIgniteDamage = damage * igniteDamageMultiplier;
+      igniteDps = totalIgniteDamage;
+    }
+    
+    // Apply damage/status effects
+    if (poisonEnabled) {
+      enemy.applyPoison(poisonDps, poisonDuration, transferRange);
+    } else if (igniteEnabled) {
+      enemy.applyIgnite(igniteDps, igniteDuration, igniteExplosionRadius, igniteExplosionDamage);
+    } else {
+      const killed = enemy.takeDamage(damage);
+      if (killed) {
+        this.onAoeKillCallbacks.forEach(cb => cb(enemy));
+      }
     }
   }
 
@@ -291,6 +365,8 @@ export class Weapon {
     } else {
       // Destroy aura if switching away from aura gem
       this.destroyAuraVisual();
+      // Clear the set of enemies in aura
+      this.enemiesInAura.clear();
     }
   }
 

@@ -175,8 +175,8 @@ export class BlastAttackGem extends AoeAttackGem {
 export class AuraAttackGem extends AoeAttackGem {
   constructor() {
     super('aura', 'Aura', '🔮', {
-      damage: 1,
-      fireRate: 1000,  // Ticks every 1 second
+      damage: 2,
+      fireRate: 2000,  // Ticks every seconds
       range: 150,        // Centered on player (no targeting)
       radius: 80       // Aura radius around player
     });
