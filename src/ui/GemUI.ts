@@ -203,7 +203,7 @@ export class GemUI {
 
     // Pagination controls
     if (showPagination) {
-      const navY = 410;
+      const navY = 440;
       
       // Previous button
       if (this.currentPage > 0) {
@@ -231,7 +231,7 @@ export class GemUI {
 
     // Unequip button
     if (type === 'support' && this.gemSystem.getSocket().supportGems[slotIndex]) {
-      const unequipY = showPagination ? 455 : 430;
+      const unequipY = showPagination ? 485 : 430;
       this.addModalRect(400, unequipY, 120, 30, 0x4a2a2a, 1, 502).setStrokeStyle(1, 0xff4444);
       this.addModalText(400, unequipY, 'Unequip', 12, '#f44', 503);
       this.modalClickAreas.push({
