@@ -165,6 +165,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         break;
       case 'die':
         this.isDying = true;
+        // Stop all movement and disable physics body
+        this.setVelocity(0, 0);
+        const body = this.body as Phaser.Physics.Arcade.Body;
+        if (body) {
+          body.enable = false;
+        }
         // Remove HP bar and status icons immediately on death
         if (this.hpBarBg) {
           this.hpBarBg.destroy();
