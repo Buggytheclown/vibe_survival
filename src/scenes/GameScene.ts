@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { Player } from '../entities/Player';
 import { Enemy, IgniteExplosionData } from '../entities/Enemy';
 import { EnemySpawner } from '../systems/EnemySpawner';
-import { Projectile, Weapon } from '../entities/Projectile';
+import { Projectile } from '../entities/Projectile';
+import { Weapon } from '../systems/Weapon';
 import { ExperienceShard } from '../entities/ExperienceShard';
 import { GemSystem } from '../systems/GemSystem';
 import { Camp } from '../entities/Camp';
@@ -75,19 +76,11 @@ export class GameScene extends Phaser.Scene {
     this.weapon = new Weapon(this, this.player, this.projectiles, this.enemies, this.gemSystem);
 
     // Register callback for AOE kills (blast attacks)
-    this.weapon.onAoeKill((enemy) => {
-      this.spawnExpShard(enemy.x, enemy.y);
-      this.gameInfoUI.addKill();
-    });
+    this.weapon.onAoeKill((enemy) => this.handleEnemyKill(enemy));
 
-    // Register callback for poison DOT kills
-    this.enemySpawner.onPoisonDeath((enemy) => {
-      this.spawnExpShard(enemy.x, enemy.y);
-      this.gameInfoUI.addKill();
-    });
-
-    // Register callback for ignite explosions
-    this.enemySpawner.onIgniteDeath((enemy, explosionData) => {
+    // Listen for enemy death events (poison DOT, ignite explosions)
+    this.events.on(Enemy.EVENT_KILLED, (enemy: Enemy) => this.handleEnemyKill(enemy));
+    this.events.on(Enemy.EVENT_IGNITE_EXPLOSION, (enemy: Enemy, explosionData: IgniteExplosionData) => {
       this.handleIgniteExplosion(enemy, explosionData);
     });
 
@@ -163,8 +156,7 @@ export class GameScene extends Phaser.Scene {
     const killed = projectile.applyDamageToEnemy(enemy);
     
     if (killed) {
-      this.spawnExpShard(enemy.x, enemy.y);
-      this.gameInfoUI.addKill();
+      this.handleEnemyKill(enemy);
     }
 
     // Handle Pierce - projectile passes through enemy and continues
@@ -208,44 +200,17 @@ export class GameScene extends Phaser.Scene {
     const angles = [currentAngle - forkAngle, currentAngle + forkAngle];
     
     for (const angle of angles) {
-      const forkedProjectile = new Projectile(
-        this,
-        parentProjectile.x,
-        parentProjectile.y,
-        parentProjectile.textureKey,
-        parentProjectile.speed
-      );
-      
-      // Inherit properties from parent
-      forkedProjectile.damage = parentProjectile.damage;
-      forkedProjectile.bounceCount = parentProjectile.bounceCount;
-      forkedProjectile.forkCount = parentProjectile.forkCount - 1;
-      forkedProjectile.pierceCount = parentProjectile.pierceCount;
-      // Inherit poison settings
-      forkedProjectile.poisonEnabled = parentProjectile.poisonEnabled;
-      forkedProjectile.poisonDuration = parentProjectile.poisonDuration;
-      forkedProjectile.poisonBaseDuration = parentProjectile.poisonBaseDuration;
-      forkedProjectile.poisonDamageMultiplier = parentProjectile.poisonDamageMultiplier;
-      forkedProjectile.sourceRange = parentProjectile.sourceRange;
-      // Inherit ignite settings
-      forkedProjectile.igniteEnabled = parentProjectile.igniteEnabled;
-      forkedProjectile.igniteDuration = parentProjectile.igniteDuration;
-      forkedProjectile.igniteBaseDuration = parentProjectile.igniteBaseDuration;
-      forkedProjectile.igniteDamageMultiplier = parentProjectile.igniteDamageMultiplier;
-      forkedProjectile.igniteExplosionRadius = parentProjectile.igniteExplosionRadius;
-      forkedProjectile.igniteExplosionDamage = parentProjectile.igniteExplosionDamage;
-      
-      // Copy hit enemies so forked projectiles don't hit the same enemy
-      parentProjectile.hitEnemies.forEach(e => forkedProjectile.hitEnemies.add(e));
-      
+      const forkedProjectile = parentProjectile.fork(this);
       this.projectiles.add(forkedProjectile);
       forkedProjectile.fireAtAngle(angle);
     }
   }
 
-  private spawnExpShard(x: number, y: number): void {
-    const shard = new ExperienceShard(this, x, y, 10);
+  /** Central handler for enemy death - spawns XP shard and tracks kill */
+  handleEnemyKill(enemy: Enemy): void {
+    const shard = new ExperienceShard(this, enemy.x, enemy.y, 10);
     this.expShards.add(shard);
+    this.gameInfoUI.addKill();
   }
 
   /** Handle ignite explosion when ignited enemy dies */
@@ -253,8 +218,7 @@ export class GameScene extends Phaser.Scene {
     const { x, y, radius, damage, igniteStatus } = explosionData;
     
     // Track the kill and spawn XP for the enemy that just died from ignite
-    this.spawnExpShard(deadEnemy.x, deadEnemy.y);
-    this.gameInfoUI.addKill();
+    this.handleEnemyKill(deadEnemy);
 
     // Create orange explosion visual effect immediately
     this.createIgniteExplosionEffect(x, y, radius);
@@ -281,8 +245,7 @@ export class GameScene extends Phaser.Scene {
           if (damage > 0) {
             const killed = enemy.takeDamage(damage);
             if (killed) {
-              this.spawnExpShard(enemy.x, enemy.y);
-              this.gameInfoUI.addKill();
+              this.handleEnemyKill(enemy);
             }
           }
         }

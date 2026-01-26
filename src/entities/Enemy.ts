@@ -57,13 +57,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private poisonTint: boolean = false;
   private poisonIcon!: Phaser.GameObjects.Text;
   private enemyGroup: Phaser.Physics.Arcade.Group | null = null;
-  private onPoisonDeathCallback: ((enemy: Enemy) => void) | null = null;
 
   // Ignite system
   private igniteStatus: IgniteStatus | null = null;
   private igniteTint: boolean = false;
   private igniteIcon!: Phaser.GameObjects.Text;
-  private onIgniteDeathCallback: ((enemy: Enemy, explosionData: IgniteExplosionData) => void) | null = null;
+
+  // Event names for enemy death
+  static readonly EVENT_KILLED = 'enemy-killed';
+  static readonly EVENT_IGNITE_EXPLOSION = 'enemy-ignite-explosion';
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'slime');
@@ -336,11 +338,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.enemyGroup = group;
   }
 
-  /** Set callback for when enemy dies from poison DOT */
-  onPoisonDeath(callback: (enemy: Enemy) => void): void {
-    this.onPoisonDeathCallback = callback;
-  }
-
   /** Apply a new poison stack to this enemy */
   /** Apply a new poison stack to this enemy
    * @param damagePerSecond - Damage dealt per second (constant rate)
@@ -409,10 +406,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       // Transfer poison before dying
       this.transferPoisonOnDeath();
       
-      // Notify poison death callback
-      if (this.onPoisonDeathCallback) {
-        this.onPoisonDeathCallback(this);
-      }
+      // Emit enemy killed event (poison death)
+      this.scene.events.emit(Enemy.EVENT_KILLED, this);
 
       // Play death animation
       this.setAnimState('die');
@@ -513,11 +508,6 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   // Ignite System
   // ============================================
 
-  /** Set callback for when ignited enemy dies (for explosion handling) */
-  onIgniteDeath(callback: (enemy: Enemy, explosionData: IgniteExplosionData) => void): void {
-    this.onIgniteDeathCallback = callback;
-  }
-
   /** Apply or refresh ignite on this enemy */
   applyIgnite(damagePerSecond: number, duration: number, explosionRadius: number, explosionDamagePercent: number): void {
     if (this.isDying) return;
@@ -603,7 +593,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /** Trigger ignite explosion on death */
   private triggerIgniteExplosion(): void {
-    if (!this.igniteStatus || !this.onIgniteDeathCallback) return;
+    if (!this.igniteStatus) return;
 
     // Calculate remaining ignite damage
     const remainingTime = this.igniteStatus.duration - this.igniteStatus.elapsed;
@@ -616,14 +606,14 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       elapsed: 0
     };
 
-    // Notify callback to handle explosion + ignite spread
-    this.onIgniteDeathCallback(this, {
+    // Emit ignite explosion event
+    this.scene.events.emit(Enemy.EVENT_IGNITE_EXPLOSION, this, {
       x: this.x,
       y: this.y,
       radius: this.igniteStatus.explosionRadius,
       damage: explosionDamage,
       igniteStatus: spreadIgniteStatus
-    });
+    } as IgniteExplosionData);
   }
 
   /** Update ignite visual effects */
